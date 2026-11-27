@@ -1,0 +1,6 @@
+[
+  { "date": "2025-02-01", "kind": "sale", "amount": 55.25 },
+  { "date": "2025-01-08", "kind": "sale", "amount": 90 },
+  { "date": "2025-01-19", "kind": "refund", "amount": -15.50 },
+  { "date": "2025-01-25", "kind": "sale", "amount": 10 }
+]
