@@ -204,7 +204,7 @@ Install the Claude Code skill-authoring companion with:
 
 Those authoring workflows need `plugin-dev` for their guidance; other workflows do not. Codex and GitHub Copilot use the equivalents named in their mappings: [Codex](../plugins/pstack-ghcp/skills/poteto-mode/references/codex-tools.md#driver-and-bundled-skills-pstack-references) and [Copilot](../plugins/pstack-ghcp/skills/poteto-mode/references/copilot-tools.md#driver-and-bundled-skills-pstack-references).
 
-Playbooks use the runtime's task-tracking tools or an uncommitted `todo.md` checklist. For Claude Code, the repository documents `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`; see [platform adaptation](../plugins/pstack-ghcp/skills/poteto-mode/SKILL.md#platform-adaptation).
+Playbooks track their steps in the `todos` table of Copilot's `sql` tool, one row per step, with `skip: <reason>` for a step the agent skips; see [poteto-mode](../plugins/pstack-ghcp/skills/poteto-mode/SKILL.md#poteto-mode).
 
 Use [create-verification-skill](../plugins/pstack-ghcp/skills/create-verification-skill/SKILL.md) to record how the agent should run and check your project, following the [driver policy](../plugins/pstack-ghcp/skills/poteto-mode/SKILL.md#non-negotiables).
 
