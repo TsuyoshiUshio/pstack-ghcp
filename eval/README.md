@@ -66,7 +66,8 @@ cases only have `record.json`. Use `--run-id` to name a new run directory.
 - **Instructions and routing.** Instruction bytes add reported skill content
   lengths, built-in Copilot skills included, and characters returned by `view`
   inside the variant's plugin root.
-  Routing uses `skill` tool starts, not the startup skill catalog. A T1 case
+  Routing uses `skill` tool calls that complete without error, not the startup
+  skill catalog. A T1 case
   hits if any expected skill loads, or if none loads for `expect=none`.
 - **Pass rate.** T1 uses routing hits. Other tasks use their check result.
   Skips and run errors are shown separately. Summary ranges are min to max,

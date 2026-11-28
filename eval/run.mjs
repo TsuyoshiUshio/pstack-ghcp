@@ -199,7 +199,7 @@ function viewLength(content) {
 }
 
 function eventCollector(root, cwd, cap, stop) {
-  const byName = new Map(), errorCodes = new Map(), views = new Set(), skills = new Set(), types = new Set();
+  const byName = new Map(), errorCodes = new Map(), views = new Set(), skills = new Set(), skillCalls = new Map(), types = new Set();
   const state = {
     final: '', sessionId: null, model: null, copilotVersion: null, exitCode: null,
     premiumRequests: null, parse_errors: 0, instructionBytes: 0,
@@ -223,7 +223,7 @@ function eventCollector(root, cwd, cap, stop) {
         const args = data?.arguments;
         state.tools.total++;
         if (name) increment(byName, name);
-        if (name === 'skill' && text(args?.skill)) skills.add(args.skill);
+        if (name === 'skill' && text(args?.skill) && text(data?.toolCallId)) skillCalls.set(data.toolCallId, args.skill);
         if (name === 'task') {
           state.subagents.calls++;
           if (text(args?.agent_type)) types.add(args.agent_type);
@@ -235,6 +235,8 @@ function eventCollector(root, cwd, cap, stop) {
         break;
       }
       case 'tool.execution_complete': {
+        const skill = skillCalls.get(data?.toolCallId);
+        if (skill && data?.success !== false) skills.add(skill);
         if (data?.success === false) {
           state.tools.errors++;
           if (text(data.error?.code)) increment(errorCodes, data.error.code);
@@ -344,15 +346,19 @@ async function sessionUsage(home, sessionId) {
     throw error;
   }
   const modelMetrics = {};
-  let totalNanoAiu = 0;
+  let totalNanoAiu;
   for (const raw of text.split(/\r?\n/)) {
     if (!raw.includes('"session.usage_record"')) continue;
     let usage;
     try { usage = JSON.parse(raw).data?.usage; } catch { continue; }
     if (!usage?.model) continue;
     const sum = (modelMetrics[usage.model] ??= { usage: {} }).usage;
-    for (const key of Object.values(tokenFields)) sum[key] = (sum[key] ?? 0) + (finite(usage[key]) ?? 0);
-    totalNanoAiu += finite(usage.copilotUsage?.totalNanoAiu) ?? 0;
+    for (const key of Object.values(tokenFields)) {
+      const value = finite(usage[key]);
+      if (value !== null) sum[key] = (sum[key] ?? 0) + value;
+    }
+    const nano = finite(usage.copilotUsage?.totalNanoAiu);
+    if (nano !== null) totalNanoAiu = (totalNanoAiu ?? 0) + nano;
   }
   return Object.keys(modelMetrics).length ? { modelMetrics, totalNanoAiu } : undefined;
 }

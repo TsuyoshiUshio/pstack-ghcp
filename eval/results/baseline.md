@@ -25,9 +25,10 @@ compare their variant B against these numbers.
 | A | 19,411 |
 | C | 15,713 |
 
-The plugin adds 3,698 input tokens to every request. This is the skill
-catalog in the system prompt. The 89k–129k figure in the plan came from a
-`COPILOT_HOME` with many plugins, not from pstack alone.
+The plugin added 3,698 input tokens to this first request. Each value comes
+from one run per variant. The added text is the plugin's skill catalog in the
+system prompt, so the cost repeats on each new session. The 89k–129k figure in
+the plan came from a `COPILOT_HOME` with many plugins, not from pstack alone.
 
 ## Tasks T2–T7
 
@@ -80,8 +81,10 @@ raw records to get it.
 
 ## Routing (T1)
 
-Each of 12 prompts ran 3 times per variant. A run stops at the sixth tool call,
-because the agent picks its skill in the first turns.
+Each of 12 prompts ran 3 times per variant. The runner stops a run when the
+sixth tool call starts, because the agent picks its skill in the first turns.
+Calls that start in parallel still finish, so 47 of 72 runs record more than 6
+tool calls (up to 15).
 
 | Prompt | Expected | A loaded (3 runs) | A hits | C hits |
 | --- | --- | --- | --- | --- |
@@ -144,3 +147,5 @@ Copilot app.
 - The tool counts include subagent tool calls. The event stream does not mark
   which agent owns a call.
 - Three runs per case give a spread, not a confidence interval.
+- The runner keeps homes and work folders outside the repository and system
+  temp by path text. It does not resolve symbolic links or junctions.
