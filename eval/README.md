@@ -33,9 +33,14 @@ effort, and a 30-minute timeout. Change them with `--reps`, `--jobs`, `--model`,
 
 Variant A installs `pstack@pstack-claude` from the marketplace. It records the
 baseline and works only while the marketplace still has that plugin. Variant B
-loads `plugins/pstack-ghcp` from this checkout with `--plugin-dir`. Variant C
-installs nothing. Each uses its own `COPILOT_HOME` under `~/.copilot-variants`.
-On Windows the runner resolves the Node loader behind `copilot.cmd`. Set
+installs `pstack-ghcp@pstack-ghcp` from the same marketplace. Before the
+pstack-ghcp branch is on main, install B yourself into `<homes>/B` from a
+branch, and the runner uses that install:
+`copilot plugin marketplace add https://github.com/TsuyoshiUshio/pstack-ghcp.git#<branch>`,
+then `copilot plugin install pstack-ghcp@pstack-ghcp`, with `COPILOT_HOME`
+set to `<homes>/B`. Variant L loads `plugins/pstack-ghcp` from this checkout
+with `--plugin-dir`. Use L to try local edits. Variant C installs nothing. Each
+variant uses its own `COPILOT_HOME` under `~/.copilot-variants`. On Windows the runner resolves the Node loader behind `copilot.cmd`. Set
 `COPILOT_BIN` to use another executable or JavaScript loader.
 
 Cases run in fresh Git repositories under `~/ledger-work`. The runner removes
