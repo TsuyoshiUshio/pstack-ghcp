@@ -1,24 +1,9 @@
 # Prints the GitHub Copilot SessionStart output: one JSON object whose
 # additionalContext is the poteto-mode mandate with the Copilot notes inside its
-# closing tag. Run after json.awk and setup-pstack's sheet.awk, with the sheet
-# as input, -v found=<1 when the sheet exists>, and PSTACK_HOOKS=<this
-# directory> in the environment.
-# Only a valid sheet's known role lines reach the context, rebuilt from their
-# checked values, so no other text in the sheet does.
-{ sheet_add($0) }
-
+# closing tag. Run after json.awk, with PSTACK_HOOKS=<this directory> in the
+# environment.
 END {
-  n = sheet_roles(roles, panel)
   notes = text("session-start-copilot.md")
-  problems = found ? sheet_problems() : "no sheet"
-  if (problems == "") {
-    notes = notes "\n\n" text("session-start-copilot-sheet.md") "\n"
-    for (i = 1; i <= n; i++) notes = notes "\n" roles[i] ": " VALUE[roles[i]]
-    if ("default effort" in VALUE) notes = notes "\ndefault effort: " VALUE["default effort"]
-  } else {
-    if (found) notes = notes "\n\nsheet invalid: " problems
-    notes = notes "\n\n" text("session-start-copilot-setup.md")
-  }
   body = text("session-start-context.md")
   close_tag = "</EXTREMELY_IMPORTANT>"
   i = index(body, close_tag)

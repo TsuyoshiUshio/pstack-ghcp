@@ -21,7 +21,6 @@ const VERIFIED = [
   "skills/poteto-mode/scripts/watch-pr/types.ts",
   "skills/poteto-mode/scripts/worktree-audit.mjs",
   "skills/reflect/scripts/claude-project-dir.mjs",
-  "skills/setup-pstack/scripts/sheet.awk",
   "skills/statechart/scripts/backends/cfg.ts",
   "skills/statechart/scripts/frontends/config.ts",
   "skills/statechart/scripts/frontends/spec.ts",

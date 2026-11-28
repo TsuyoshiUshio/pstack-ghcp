@@ -1,7 +1,6 @@
 // The shipped GitHub Copilot PreToolUse command, run for real. It approves
-// `view` of the plugin's own files and strict vendored-script runs, denies
-// pstack agents on models a valid sheet does not name, and stays silent for
-// everything else.
+// `view` of the plugin's own files and strict vendored-script runs, and stays
+// silent for everything else.
 import { afterAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -32,7 +31,7 @@ function run(input, env = { COPILOT_PLUGIN_ROOT: pluginRoot }) {
 describe("PreToolUse hook", () => {
   test("matches only the tools it decides", () => {
     expect(preToolUse).toHaveLength(1);
-    expect(preToolUse[0].matcher).toBe("view|task|bash");
+    expect(preToolUse[0].matcher).toBe("view|bash");
   });
 
   // Windows Copilot runs powershell instead of command. No decision leaves
@@ -52,7 +51,6 @@ describe("PreToolUse hook", () => {
     const root = mkdtempSync(join(tmpdir(), "pstack-noexec-"));
     try {
       cpSync(join(pluginRoot, "hooks"), join(root, "hooks"), { recursive: true });
-      cpSync(join(pluginRoot, "skills/setup-pstack/scripts"), join(root, "skills/setup-pstack/scripts"), { recursive: true });
       chmodSync(join(root, "hooks/pre-tool-use.sh"), 0o644);
       const own = join(root, "hooks/json.awk");
       expect(run(claudeInput("Read", own), { COPILOT_PLUGIN_ROOT: root })).toEqual({ status: 0, out: allow, err: "" });
@@ -155,139 +153,21 @@ describe("PreToolUse hook", () => {
   });
 });
 
-const deny = (out) => {
-  expect(out.endsWith("}\n")).toBe(true);
-  const d = JSON.parse(out);
-  expect(Object.keys(d)).toEqual(["permissionDecision", "permissionDecisionReason"]);
-  expect(d.permissionDecision).toBe("deny");
-  return d.permissionDecisionReason;
-};
-
 const home = mkdtempSync(join(tmpdir(), "pstack-ptu-home-"));
 const copilotHome = join(home, ".copilot");
 mkdirSync(copilotHome);
-const sheetPath = join(copilotHome, "pstack-models.md");
 const workspace = join(home, "work");
 mkdirSync(workspace);
 afterAll(() => rmSync(home, { recursive: true, force: true }));
 
-const models = JSON.parse(readFileSync(join(pluginRoot, "models.json"), "utf8"));
-const ROLES = models.roles.map((r) => r.role);
-const PANELS = new Set(models.roles.filter((r) => r.models === "panel").map((r) => r.role));
-
-function sheet({ one = "gpt-5.5", strong = "claude-opus-5.5", panel = "claude-sonnet-5, gpt-5.5, gemini-3.8-flash", drop, set = {}, extra = "" } = {}) {
-  const lines = ROLES.filter((r) => r !== drop).map((r) => {
-    const v = set[r] ?? (PANELS.has(r) ? panel : ["bug-fix", "perf-issue", "hillclimb", "strongest judgment"].includes(r) ? strong : one);
-    return `${r}: ${v}`;
-  });
-  return `# pstack model configuration\n\nPer-role model choices: header text.\n\n${lines.join("\n")}\n\nsession hook: on\n${extra}`;
-}
-
 const env = { COPILOT_PLUGIN_ROOT: pluginRoot, COPILOT_HOME: copilotHome, HOME: home };
-const input = (tool_name, tool_input) =>
-  JSON.stringify({ hook_event_name: "PreToolUse", session_id: "s", cwd: workspace, tool_name, tool_input });
-const runWith = (sheetText, payload, extraEnv = {}) => {
-  if (sheetText === null) rmSync(sheetPath, { force: true });
-  else writeFileSync(sheetPath, sheetText);
-  return run(payload, { ...env, ...extraEnv });
-};
 const quiet = { status: 0, out: "", err: "" };
 
-describe("PreToolUse model check for pstack agents", () => {
-  const agent = (model, agent_type = "pstack-ghcp:poteto-agent") =>
-    input("Agent", { agent_type, model, mode: "background", name: "w", prompt: "do it" });
-
-  test("allows by silence a model the sheet names, in any role or panel slot", () => {
-    for (const model of ["gpt-5.5", "claude-opus-5.5", "gemini-3.8-flash"]) {
-      expect(runWith(sheet(), agent(model))).toEqual(quiet);
+describe("PreToolUse agent dispatch", () => {
+  test("stays silent for a pstack agent dispatch, with or without a model", () => {
+    for (const toolArgs of [{ agent_type: "pstack-ghcp:worker", prompt: "x" }, { agent_type: "pstack-ghcp:worker", model: "o9", prompt: "x" }]) {
+      expect(run(JSON.stringify({ toolName: "task", cwd: workspace, toolArgs }), env)).toEqual(quiet);
     }
-  });
-
-  test("denies an off-sheet model and lists each saved ID once", () => {
-    const r = runWith(sheet(), agent("claude-haiku-4.5"));
-    expect(r.status).toBe(0);
-    const reason = deny(r.out);
-    expect(reason).toContain("`claude-haiku-4.5` is not one of the user's saved pstack model choices");
-    expect(reason).toContain("one of `gpt-5.5`, `claude-opus-5.5`, `claude-sonnet-5`, `gemini-3.8-flash`.");
-    expect(reason.match(/`gpt-5.5`/g)).toHaveLength(1);
-    expect(reason).toContain("setup-pstack");
-  });
-
-  test("a role value's effort suffix does not change the model it names", () => {
-    const text = sheet({ strong: "claude-opus-5.5 @xhigh", panel: "claude-sonnet-5 @high, gpt-5.5, gemini-3.8-flash" });
-    for (const model of ["claude-opus-5.5", "claude-sonnet-5", "gpt-5.5"]) expect(runWith(text, agent(model))).toEqual(quiet);
-    const reason = deny(runWith(text, agent("claude-opus-5.5 @xhigh")).out);
-    expect(reason).toContain("one of `gpt-5.5`, `claude-opus-5.5`, `claude-sonnet-5`, `gemini-3.8-flash`.");
-  });
-
-  test("the camelCase task form is checked too", () => {
-    const payload = JSON.stringify({ toolName: "task", toolArgs: { agent_type: "pstack-ghcp:comment-sicko", model: "o9" } });
-    expect(deny(runWith(sheet(), payload).out)).toContain("`o9`");
-  });
-
-  test("a sheet with aliases says an alias role omits model", () => {
-    const reason = deny(runWith(sheet({ one: "inherit-parent" }), agent("gpt-4.1")).out);
-    expect(reason).toContain("A role saved as inherit-parent or auto omits `model`.");
-    expect(reason).not.toContain("`inherit-parent`");
-  });
-
-  test("an all-alias sheet tells the agent to omit model", () => {
-    const reason = deny(runWith(sheet({ one: "auto", strong: "inherit-parent", panel: "inherit-parent" }), agent("gpt-5.5")).out);
-    expect(reason).toContain("without `model`");
-  });
-
-  const silent = {
-    "a call with no model": [sheet(), input("Agent", { agent_type: "pstack-ghcp:poteto-agent", prompt: "x" })],
-    "an empty model": [sheet(), agent("")],
-    "a non-pstack agent": [sheet(), agent("claude-haiku-4.5", "general-purpose")],
-    "an agent type that only contains pstack-ghcp:": [sheet(), agent("claude-haiku-4.5", "my-pstack-ghcp:agent")],
-    "no sheet": [null, agent("claude-haiku-4.5")],
-    "a sheet with no role lines": ["session hook: on\n", agent("claude-haiku-4.5")],
-    "a sheet missing a role": [sheet({ drop: "hillclimb" }), agent("claude-haiku-4.5")],
-    "a sheet with a malformed ID": [sheet({ set: { "swarm workers": "Claude Opus" } }), agent("claude-haiku-4.5")],
-    "a single-vendor panel": [sheet({ panel: "gpt-5.5, gpt-5.4" }), agent("claude-haiku-4.5")],
-    "a payload json.awk cannot decode": [sheet(), agent("claude-haiku-4.5").replace("haiku", "h\\u00e9iku")],
-  };
-  for (const [name, [text, payload]] of Object.entries(silent)) {
-    test(`stays silent for ${name}`, () => expect(runWith(text, payload)).toEqual(quiet));
-  }
-
-  test("checks a CRLF sheet with a byte-order mark", () => {
-    const text = `\uFEFF${sheet().replaceAll("\n", "\r\n")}`;
-    expect(runWith(text, agent("gpt-5.5"))).toEqual(quiet);
-    expect(deny(runWith(text, agent("claude-haiku-4.5")).out)).toContain("one of `gpt-5.5`");
-  });
-
-  test.each(["utf8", "utf16le"])("setup, context, and model enforcement agree on a %s sheet", (encoding) => {
-    const text = Buffer.from(`\uFEFF${sheet().replaceAll("\n", "\r\n")}`, encoding);
-    writeFileSync(sheetPath, text);
-    const invoke = (relative, args = []) => spawnSync("sh", [join(pluginRoot, relative), ...args], {
-      env: { PATH: process.env.PATH, ...env }, encoding: "utf8",
-    });
-    const checked = invoke("skills/setup-pstack/scripts/check-sheet.sh");
-    expect({ status: checked.status, out: checked.stdout, err: checked.stderr }).toEqual({ status: 0, out: "sheet ok\n", err: "" });
-    const started = invoke("hooks/session-start.sh", ["copilot"]);
-    expect(started.status).toBe(0);
-    expect(JSON.parse(started.stdout).additionalContext).toContain("bug-fix: claude-opus-5.5");
-    expect(deny(run(agent("off-sheet-model"), env).out)).toContain("`off-sheet-model`");
-  });
-
-  test("reads a sheet directory containing shell punctuation literally", () => {
-    const directory = join(home, "copilot ' $value `literal`");
-    mkdirSync(directory);
-    writeFileSync(join(directory, "pstack-models.md"), Buffer.from(`\uFEFF${sheet()}`, "utf16le"));
-    const result = run(agent("off-sheet-model"), { ...env, COPILOT_HOME: directory });
-    expect(result.err).toBe("");
-    expect(deny(result.out)).toContain("`off-sheet-model`");
-  });
-
-  test("a sheet that opts out of panel vendor diversity is valid", () => {
-    expect(deny(runWith(sheet({ panel: "gpt-5.5, gpt-5.4", extra: "panel vendors: any\n" }), agent("o9")).out)).toContain("`o9`");
-  });
-
-  test("finds the sheet under HOME when COPILOT_HOME is unset", () => {
-    writeFileSync(sheetPath, sheet());
-    expect(deny(run(agent("claude-haiku-4.5"), { COPILOT_PLUGIN_ROOT: pluginRoot, HOME: home }).out)).toContain(sheetPath);
   });
 });
 
@@ -446,10 +326,5 @@ describe("PreToolUse vendored script runs", () => {
 
   test("stays silent when the workspace sits inside the plugin", () => {
     expect(run(bash(`bash ${log} session-start-copilot.md review decision why evidence result`, join(root, "hooks")), env)).toEqual(quiet);
-  });
-
-  // setup-pstack runs its sheet check in this form after it writes the sheet.
-  test("approves setup-pstack's sheet check", () => {
-    expect(run(bash(`sh ${root}/skills/setup-pstack/scripts/check-sheet.sh`), env)).toEqual({ status: 0, out: allow, err: "" });
   });
 });
