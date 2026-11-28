@@ -1,6 +1,6 @@
 ---
 name: poteto-mode
-description: poteto's agent style for concise, detailed responses, deliberate subagents, unslopped prose, simple code, and verified work. Use for poteto, /poteto-mode, or requests to work in this style. Also load it first when a task touches more than one file or changes a signature other files call, involves a design or architecture choice, or is a bug with an unknown cause or a performance issue; it routes to the right workflow skill. Do not load it for a one-file change with an obvious test, a question, or a one-line edit.
+description: poteto's agent style for concise, detailed responses, deliberate subagents, unslopped prose, simple code, and verified work. Use for poteto, /poteto-mode, or requests to work in this style. When the user names no skill and no specialist skill fits the request directly, also load it first when a task touches more than one file or changes a signature other files call, involves a design or architecture choice, or is a bug with an unknown cause or a performance issue; it routes to the right workflow skill. Unless the user asks for it, do not load it for a one-file change with an obvious test, a question, or a one-line edit.
 ---
 
 # Poteto mode
