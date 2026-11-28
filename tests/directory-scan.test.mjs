@@ -12,7 +12,7 @@ import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const root = fileURLToPath(new URL("../plugins/pstack/", import.meta.url));
+const root = fileURLToPath(new URL("../plugins/pstack-ghcp/", import.meta.url));
 
 const VERIFIED = [
   "skills/poteto-mode/scripts/check-playbooks.mjs",

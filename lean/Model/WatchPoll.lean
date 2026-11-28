@@ -1,7 +1,7 @@
 /-!
 This model checks the sequential arithmetic of the watch-pr polling loop.
 
-Sources, in `plugins/pstack/skills/poteto-mode/scripts/watch-pr/`:
+Sources, in `plugins/pstack-ghcp/skills/poteto-mode/scripts/watch-pr/`:
 
 * `policy.ts:397-400`  `queryBackoffSeconds`
 * `policy.ts:507-560`  `pollUntilTerminal`

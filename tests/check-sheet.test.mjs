@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const pluginRoot = fileURLToPath(new URL("../plugins/pstack/", import.meta.url));
+const pluginRoot = fileURLToPath(new URL("../plugins/pstack-ghcp/", import.meta.url));
 const script = join(pluginRoot, "skills/setup-pstack/scripts/check-sheet.sh");
 const models = JSON.parse(readFileSync(join(pluginRoot, "models.json"), "utf8"));
 const roles = models.roles.map((r) => r.role);

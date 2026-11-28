@@ -89,7 +89,7 @@ Check whether the project already has a formal verification skill (a project ski
 
 ## Models
 
-Set in `plugins/pstack/models.json`.
+Set in `plugins/pstack-ghcp/models.json`.
 
 - Available Claude models: `opus`, `fable`, `sonnet`, `haiku`
 - Default panel: `opus`, `fable`, `sonnet`, `haiku`

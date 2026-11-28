@@ -10,7 +10,7 @@ function sheet_roles(roles, panel,    n) {
   split("", roles)
   split("", panel)
   n = 0
-  # Keep in step with the roles in plugins/pstack/models.json.
+  # Keep in step with the roles in plugins/pstack-ghcp/models.json.
   roles[++n] = "feature, refactoring"
   roles[++n] = "bug-fix"
   roles[++n] = "perf-issue"

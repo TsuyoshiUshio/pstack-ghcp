@@ -25,7 +25,7 @@ If individual background summaries are already visible to the user, do not resta
 
 ## Models
 
-Role defaults, set in `plugins/pstack/models.json`. A matching role line in the `pstack-models.md` override sheet overrides each at runtime; `/setup-pstack` writes it and lists its path per runtime.
+Role defaults, set in `plugins/pstack-ghcp/models.json`. A matching role line in the `pstack-models.md` override sheet overrides each at runtime; `/setup-pstack` writes it and lists its path per runtime.
 
 - thermos reviewers: `opus`
 

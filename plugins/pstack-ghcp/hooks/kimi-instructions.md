@@ -14,4 +14,4 @@ When the intent is already specific, enter that skill directly: `pstack:tdd`, `p
 User instructions (CLAUDE.md, AGENTS.md, direct requests) take precedence. Other session-start mandates, such as superpowers, still apply. Their skill checks run as before, and when a task meets the criteria above they route implementation through poteto-mode.
 </EXTREMELY_IMPORTANT>
 
-Use Kimi Code's `Skill` tool with the qualified name, for example `pstack:poteto-mode`. Before following a pstack skill, read `<KIMI_CODE_HOME>/plugins/managed/pstack/plugins/pstack/skills/poteto-mode/references/kimi-tools.md`. `KIMI_CODE_HOME` defaults to `~/.kimi-code` when unset. Resolve Claude-specific tools and model names through that mapping.
+Use Kimi Code's `Skill` tool with the qualified name, for example `pstack:poteto-mode`. Before following a pstack skill, read `<KIMI_CODE_HOME>/plugins/managed/pstack/plugins/pstack-ghcp/skills/poteto-mode/references/kimi-tools.md`. `KIMI_CODE_HOME` defaults to `~/.kimi-code` when unset. Resolve Claude-specific tools and model names through that mapping.

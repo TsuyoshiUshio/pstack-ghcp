@@ -31,14 +31,14 @@
   ],
   "pi": {
     "skills": [
-      "./plugins/pstack/skills"
+      "./plugins/pstack-ghcp/skills"
     ],
     "extensions": [
-      "./plugins/pstack/pi/index.ts"
+      "./plugins/pstack-ghcp/pi/index.ts"
     ]
   },
   "exports": {
-    "./server": "./plugins/pstack/opencode/index.js"
+    "./server": "./plugins/pstack-ghcp/opencode/index.js"
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": "*",
