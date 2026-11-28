@@ -104,6 +104,29 @@ for (const file of walk(at("plugins/pstack-ghcp")).filter((f) => f.endsWith(".md
   if (tellsToPassModel(text)) fail(`${show(file)}: tells the agent to pass \`model\``);
 }
 
+// The router stays small: playbooks load only when a task selects them.
+const router = at("plugins/pstack-ghcp/skills/poteto-mode/SKILL.md");
+const ROUTER_MAX_BYTES = 9 * 1024;
+if (statSync(router).size > ROUTER_MAX_BYTES) fail(`${show(router)}: ${statSync(router).size} bytes is over ${ROUTER_MAX_BYTES}`);
+
+// Files written in Copilot terms. Later layers add the rest of the plugin.
+const BANNED_TERMS =
+  /\bAgent tool\b|AskUserQuestion|TaskCreate|TaskUpdate|TodoWrite|subagent_type|run_in_background|CLAUDE_CONFIG_DIR|~\/\.claude|\.claude\/|Claude Code|\bCodex\b|\bMuse\b|MiniMax|Antigravity|\bOMP\b|Kimi|Grok Build|DeepSeek|OpenCode|worker\.md|poteto-agent/;
+const agentDir = at("plugins/pstack-ghcp/agents");
+const agentFiles = readdirSync(agentDir).filter((f) => f.endsWith(".agent.md")).map((f) => join(agentDir, f));
+for (const file of [router, ...agentFiles]) {
+  const hit = read(file).match(BANNED_TERMS);
+  if (hit) fail(`${show(file)}: banned term ${hit[0]}`);
+}
+
+// Every writing delegate carries the same operator rules.
+const operatorRules = (file) => read(file).replace(/\r\n/g, "\n").match(/^## Operator rules\n[\s\S]*?(?=^## |(?![\s\S]))/m)?.[0].trim();
+const writers = ["worker", "deep-worker", "panel-1", "panel-2", "panel-3"].map((n) => join(agentDir, `${n}.agent.md`));
+const rules = operatorRules(writers[0]);
+for (const file of writers) {
+  if (!rules || operatorRules(file) !== rules) fail(`${show(file)}: ## Operator rules is missing or differs from worker.agent.md`);
+}
+
 const licenses = at("plugins/pstack-ghcp/skills/poteto-mode/references/licenses");
 for (const [copy, original] of [
   ["LICENSE", "LICENSE"],
