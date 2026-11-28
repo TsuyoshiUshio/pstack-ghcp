@@ -67,10 +67,10 @@ export function noChecksConfirmer(now = () => Date.now() / 1000) {
 }
 
 // `rollup` is the head commit's statusCheckRollup: { state, checks: [{ name, kind }] } or null.
-// A PR whose earlier commits passed CI has CI, so an unreported head never counts as none.
-export function ciState({ number, facts, rollup, confirmNoChecks, hadPreviousPassingCi = false }) {
+// A PR whose earlier commits reported CI has CI, so an unreported head never counts as none.
+export function ciState({ number, facts, rollup, confirmNoChecks, hadPreviousCi = false }) {
   if (rollup === null || rollup.checks.length === 0)
-    return { kind: !hadPreviousPassingCi && confirmNoChecks(number, facts.headRefOid) ? "ci-none" : "ci-unreported" };
+    return { kind: !hadPreviousCi && confirmNoChecks(number, facts.headRefOid) ? "ci-none" : "ci-unreported" };
   const named = (kind) => rollup.checks.filter((check) => check.kind === kind).map((check) => check.name);
   const failed = named("failed");
   if (failed.length) return { kind: "ci-failing", failed };
@@ -110,8 +110,10 @@ const landingRevision = (row) => ({
 });
 
 // One decision across the rows, bottom to top. Each blocker tier is checked across
-// every row before the next tier, so the lowest-tier blocker anywhere wins.
-export function decide(rows, { allowDraft = false } = {}) {
+// every row before the next tier, so the lowest-tier blocker anywhere wins. A stack
+// is ready only when every PR is; under --until-merged only the lowest PR must be,
+// because each PR above it changes once the one below lands.
+export function decide(rows, { allowDraft = false, untilMerged = false } = {}) {
   const open = rows.filter((row) => row.kind !== "merged");
   if (open.length === 0) return { verdict: "COMPLETE" };
   for (const tier of TIERS) {
@@ -128,10 +130,12 @@ export function decide(rows, { allowDraft = false } = {}) {
     return { verdict: "BLOCKER", pr: row.number, blocker: { kind: "merge-gate", reason: gate } };
   }
   const frontier = open[0];
-  const wait = waitReason(frontier);
-  if (wait) return { verdict: "WAITING", pr: frontier.number, reason: wait };
-  if (frontier.facts.mergeable !== "MERGEABLE")
-    return { verdict: "WAITING", pr: frontier.number, reason: { kind: "mergeability-unknown" } };
+  for (const row of untilMerged ? [frontier] : open) {
+    const wait = waitReason(row);
+    if (wait) return { verdict: "WAITING", pr: row.number, reason: wait };
+    if (row.facts.mergeable !== "MERGEABLE")
+      return { verdict: "WAITING", pr: row.number, reason: { kind: "mergeability-unknown" } };
+  }
   return {
     verdict: "READY", pr: frontier.number, landingRevision: landingRevision(frontier),
     reviewAutomationRunning: frontier.reviewAutomationRunning, unmerged: open.length,
@@ -149,7 +153,28 @@ state mergedAt isDraft mergeable mergeStateStatus reviewDecision headRefOid head
 history:commits(last:50){nodes{commit{oid statusCheckRollup{state}}}}
 reviewThreads(first:100){pageInfo{hasNextPage} nodes{isResolved}}
 commits(last:1){nodes{commit{oid statusCheckRollup{state contexts(first:100){pageInfo{hasNextPage} nodes{__typename
-... on CheckRun{name status conclusion} ... on StatusContext{context state}}}}}}}}}}`;
+... on CheckRun{name status conclusion} ... on StatusContext{context state}}}}
+checkSuites(first:100){pageInfo{hasNextPage} nodes{status conclusion app{slug name} checkRuns(first:1){totalCount}}}}}}}}}`;
+
+// A check suite can hold no check runs yet, so the rollup never shows it: an
+// Actions workflow that waits for maintainer approval, or an app still queued.
+// A suite with runs already shows in the rollup. Other apps queue a suite on every
+// push and may never run it, so their run-less queued suites do not count.
+export function suiteChecks(suites, reported) {
+  return suites.flatMap(({ status, conclusion, app, checkRuns }) => {
+    const zeroRuns = checkRuns.totalCount === 0;
+    if (reported && !zeroRuns) return [];
+    const actions = app?.slug === "github-actions";
+    const name = `${app?.name ?? "unknown app"} check suite`;
+    if (status !== "COMPLETED") {
+      if (!actions && (reported || (zeroRuns && app?.slug && status === "QUEUED"))) return [];
+      return [{ name, kind: "pending" }];
+    }
+    if (PASSING_RUN.has(conclusion)) return [];
+    if (reported && conclusion !== "ACTION_REQUIRED") return [];
+    return [{ name, kind: "failed" }];
+  });
+}
 
 // baseRefOid is the base branch's live tip; GitHub's own baseRefOid field can lag it.
 function readPr(gh, repo, number) {
@@ -183,12 +208,12 @@ export function readSnapshot({ gh, repo, number, confirmNoChecks }) {
     throw new QueryError("snapshot-changed", `#${number} checks are for ${commit.oid}, not head ${facts.headRefOid}`, true);
   const raw = commit?.statusCheckRollup ?? null;
   if (raw?.contexts.pageInfo.hasNextPage) throw new QueryError("status-query", `#${number} has more than 100 checks`);
-  const rollup = raw && {
-    state: raw.state,
-    checks: raw.contexts.nodes.map((node) => ({ name: node.name ?? node.context, kind: checkKind(node) })),
-  };
-  const hadPreviousPassingCi = pr.history.nodes.some(({ commit: c }) => c.oid !== facts.headRefOid && c.statusCheckRollup?.state === "SUCCESS");
-  const ci = ciState({ number, facts, rollup, confirmNoChecks, hadPreviousPassingCi });
+  if (commit?.checkSuites.pageInfo.hasNextPage) throw new QueryError("status-query", `#${number} has more than 100 check suites`);
+  const reported = (raw?.contexts.nodes ?? []).map((node) => ({ name: node.name ?? node.context, kind: checkKind(node) }));
+  const checks = [...reported, ...suiteChecks(commit?.checkSuites.nodes ?? [], reported.length > 0)];
+  const rollup = raw || checks.length ? { state: raw?.state ?? null, checks } : null;
+  const hadPreviousCi = pr.history.nodes.some(({ commit: c }) => c.oid !== facts.headRefOid && c.statusCheckRollup);
+  const ci = ciState({ number, facts, rollup, confirmNoChecks, hadPreviousCi });
   const changed = changedFacts(facts, factsOf(readPr(gh, repo, number)));
   if (changed.length) throw new QueryError("snapshot-changed", `#${number} changed while it was read: ${changed.join(", ")}`, true);
   return {
@@ -233,6 +258,7 @@ export async function watch({ gh, options, now = () => Date.now() / 1000, sleep,
   const confirmNoChecks = noChecksConfirmer(now);
   const deadline = options.timeout > 0 && !options.statusOnly ? now() + options.timeout : Infinity;
   const bounded = (args) => gh(args, deadline - now());
+  const repo = options.repo ?? bounded(["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"]).trim();
   let sequence = 0, failures = 0, lastShown = null;
   const stamp = () => ({ schemaVersion: 1, sequence: ++sequence, observedAt: new Date(now() * 1000).toISOString() });
   const timeout = () => {
@@ -243,7 +269,7 @@ export async function watch({ gh, options, now = () => Date.now() / 1000, sleep,
     if (now() >= deadline) return timeout();
     let decision;
     try {
-      const rows = options.prs.map((number) => readSnapshot({ gh: bounded, repo: options.repo, number, confirmNoChecks }));
+      const rows = options.prs.map((number) => readSnapshot({ gh: bounded, repo, number, confirmNoChecks }));
       decision = decide(rows, options);
       failures = 0;
     } catch (error) {
@@ -285,7 +311,6 @@ if (invokedDirectly()) {
   });
   try {
     const options = parseArgs(process.argv.slice(2));
-    options.repo ??= gh(["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"]).trim();
     process.exitCode = await watch({
       gh, options,
       sleep: (seconds) => new Promise((resolve) => setTimeout(resolve, seconds * 1000)),

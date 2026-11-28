@@ -27,13 +27,15 @@ function fakeGh(...reads) {
     calls.push(args);
     const read = reads[Math.min(calls.length - 1, reads.length - 1)];
     if (read instanceof Error) throw read;
-    const { checks, rollupState, commitOid, baseRefOid, history = [], ...fields } = read;
+    const { checks, rollupState, commitOid, baseRefOid, history = [], suites = [], ...fields } = read;
     const statusCheckRollup = checks === null ? null
       : { state: rollupState, contexts: { pageInfo: { hasNextPage: false }, nodes: checks } };
     return JSON.stringify({ data: { repository: { pullRequest: {
       ...fields, baseRef: baseRefOid ? { target: { oid: baseRefOid } } : null,
       history: { nodes: history.map(([oid, state]) => ({ commit: { oid, statusCheckRollup: state && { state } } })) },
-      commits: { nodes: [{ commit: { oid: commitOid ?? fields.headRefOid, statusCheckRollup } }] },
+      commits: { nodes: [{ commit: {
+        oid: commitOid ?? fields.headRefOid, statusCheckRollup, checkSuites: { pageInfo: { hasNextPage: false }, nodes: suites },
+      } }] },
     } } } });
   };
   gh.calls = calls;
@@ -128,8 +130,43 @@ test("an unreported head never counts as having no CI when an earlier commit pas
   const always = () => true;
   const fresh = pr({ checks: null });
   assert.equal(snapshot(fakeGh(fresh), 1, always).ci.kind, "ci-none");
-  const pushed = pr({ checks: null, history: [["0".repeat(40), "SUCCESS"], [HEAD, null]] });
-  assert.equal(decide([snapshot(fakeGh(pushed), 1, always)]).verdict, "WAITING");
+  for (const state of ["SUCCESS", "FAILURE", "PENDING"]) {
+    const pushed = pr({ checks: null, history: [["0".repeat(40), state], [HEAD, null]] });
+    assert.equal(decide([snapshot(fakeGh(pushed), 1, always)]).verdict, "WAITING", state);
+  }
+});
+
+const suite = (slug, status, conclusion = null, runs = 0) => ({ status, conclusion, app: { slug, name: slug }, checkRuns: { totalCount: runs } });
+
+test("a check suite with no runs yet is CI the rollup does not show", () => {
+  const always = () => true;
+  const approval = pr({ suites: [suite("github-actions", "COMPLETED", "ACTION_REQUIRED")] });
+  assert.equal(decide([snapshot(fakeGh(approval))]).blocker?.kind, "failing-checks");
+  const queuedActions = pr({ checks: null, suites: [suite("github-actions", "QUEUED")] });
+  assert.equal(decide([snapshot(fakeGh(queuedActions), 1, always)]).reason?.kind, "pending-checks");
+  const idleApp = pr({ checks: null, suites: [suite("some-bot", "QUEUED")] });
+  assert.equal(snapshot(fakeGh(idleApp), 1, always).ci.kind, "ci-none");
+  const ranSuite = pr({ suites: [suite("github-actions", "COMPLETED", "FAILURE", 3)] });
+  assert.equal(decide([snapshot(fakeGh(ranSuite))]).verdict, "READY");
+});
+
+test("a stack is ready only when every PR is, but --until-merged waits only on the lowest", () => {
+  const pendingTop = pr({ checks: [{ __typename: "CheckRun", name: "build", status: "IN_PROGRESS", conclusion: null }] });
+  const rows = [snapshot(fakeGh(pr()), 1), snapshot(fakeGh(pendingTop), 2)];
+  assert.deepEqual([decide(rows).verdict, decide(rows).pr], ["WAITING", 2]);
+  assert.deepEqual([decide(rows, { untilMerged: true }).verdict, decide(rows, { untilMerged: true }).pr], ["READY", 1]);
+});
+
+test("repository discovery runs inside the deadline", async () => {
+  const budgets = [];
+  const reads = fakeGh(pr());
+  let clock = 0;
+  await watch({
+    gh: (args, seconds) => { budgets.push([args[0], seconds]); clock += 1; return args[0] === "repo" ? "o/r\n" : reads(args); },
+    options: { prs: [1], interval: 60, timeout: 100 }, now: () => clock, sleep: async () => {}, emit: () => {},
+  });
+  assert.deepEqual(budgets[0], ["repo", 100]);
+  assert.ok(reads.calls[0].includes("owner=o") && reads.calls[0].includes("repo=r"));
 });
 
 test("an open PR whose base tip cannot be read is a status-query failure", () => {
