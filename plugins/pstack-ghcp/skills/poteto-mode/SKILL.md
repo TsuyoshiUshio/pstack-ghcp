@@ -64,8 +64,6 @@ Investigation, Bug fix, Perf issue, Hillclimb, Runtime forensics, Trace forensic
 
 Large, cross-cutting, or unattended work, or a task no playbook fits, routes to the **figure-it-out** skill.
 
-**Project playbooks.** Files under `.agents/playbooks/` and `~/.agents/playbooks/` (home first) extend a playbook. Their frontmatter names `extends` and `when`. Open each that extends your playbook or fits the task. Copy the bundled steps, then apply each `**After**`, `**Before**`, `**Replace**`, or `**In**` item at the step whose words it quotes. First run `node <this folder>/scripts/check-playbooks.mjs` from the repository root and report each line it prints.
-
 ## Agents
 
 Each role agent sets its model and reasoning effort in frontmatter. The user changes them with `/subagents`.

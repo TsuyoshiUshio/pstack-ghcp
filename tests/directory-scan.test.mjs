@@ -15,7 +15,6 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../plugins/pstack-ghcp/", import.meta.url));
 
 const VERIFIED = [
-  "skills/poteto-mode/scripts/check-playbooks.mjs",
   "skills/poteto-mode/scripts/watch-pr-policy.mjs",
   "skills/poteto-mode/scripts/worktree-audit.mjs",
   "skills/statechart/scripts/backends/cfg.ts",
