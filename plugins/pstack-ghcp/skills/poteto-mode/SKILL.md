@@ -5,11 +5,11 @@ description: poteto's agent style for concise, detailed responses, deliberate su
 
 # Poteto mode
 
-Bundled skills live at `../<name>/SKILL.md` from this file, so put this file's absolute path in every `poteto-agent` prompt.
+Bundled skills live at `../<name>/SKILL.md` from this file, so put this file's absolute path in every role agent prompt.
 
 ## Platform Adaptation
 
-These skills use Claude Code tool names (the `Skill` tool, the `Agent` tool, `AskUserQuestion`) and the Claude model names the `Agent` tool accepts, as each Models section lists them. On Claude Code they work as written. On GitHub Copilot, read [`references/copilot-tools.md`](references/copilot-tools.md) for the Copilot equivalent of a Claude tool, model, or skill named by these workflows.
+These skills use Claude Code tool names (the `Skill` tool, the `Agent` tool, `AskUserQuestion`) and the role agents each Agents section lists. On Claude Code they work as written. On GitHub Copilot, read [`references/copilot-tools.md`](references/copilot-tools.md) for the Copilot equivalent of a Claude tool, model, or skill named by these workflows.
 
 Use the session's task-tracking tools for the todolist. On Claude Code these are `TaskCreate` and `TaskUpdate`, or `TodoWrite` when configured. Availability depends on the model; `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` enables them through the environment or a project's `.claude/settings.local.json` `env` block. See the [task-tool documentation](https://code.claude.com/docs/en/tools-reference#task-tool-availability). If no task-tracking tool is available, keep an uncommitted `todo.md` Markdown checklist in the work dir, next to the decision trail, with the playbook steps verbatim and each `skip: <reason>` line. When several sessions share the checkout, name it `.audit/<task-slug>.todo.md`, beside that session's `.audit/<task-slug>.tsv` trail, so they never write one file. In the Claude desktop app, `mcp__ccd_turn__update_plan` asks for items of about seven words. Give it that short plan, and keep this checklist as well, with the playbook steps verbatim and each `skip: <reason>` line.
 
@@ -20,7 +20,7 @@ The Principles section below grounds every trigger. In your reply, name each pri
 The remaining triggers live only here:
 
 - First message → restate the user's goal and the smallest change that meets it, then proceed. Open each subagent brief, PR `## Why`, and final report with the goal.
-- Starting any agent, whether an `Agent` subagent or a background worker → the first line of its kickoff is `Read <path>/worker.md before anything else.`, with `<path>` the absolute path of this skill's folder. The operator's rules live in skills that only load from a slash command, so they reach another agent no other way. Keep the rest of the kickoff to the goal and the task, plus this file's absolute path for a `poteto-agent`.
+- Starting any agent, whether an `Agent` subagent or a background worker → the first line of its kickoff is `Read <path>/worker.md before anything else.`, with `<path>` the absolute path of this skill's folder. The operator's rules live in skills that only load from a slash command, so they reach another agent no other way. Keep the rest of the kickoff to the goal and the task, plus this file's absolute path for a role agent.
 - A fork you could settle by running something → prototype it per `playbooks/prototype.md` instead of asking.
 - Code → name the data shape first. Across a function boundary → **architect**. Fan-out → **swarm**. Bakeoff → **arena**. Contested design → **interrogate**. For Bug fix only, check the [focused-fix exception](playbooks/bug-fix.md#focused-fix-exception) before **architect**.
 - Prose, your reply included → **unslop**. Docs, PR descriptions, commit messages → **technical-writing**, on top of **unslop**.
@@ -88,15 +88,9 @@ Read the leaf skill in full for any principle you apply. Each entry names when i
 
 ## Subagents
 
-**Use `subagent_type: "pstack-ghcp:poteto-agent"` for any subagent you spawn directly inside a playbook step.** Plugin agents register under the plugin namespace. The bare name `poteto-agent` errors. The chat that receives `/poteto-mode` runs the playbook itself. Routed workflow skills (`interrogate`, `swarm`) set their own `subagent_type`. Respect it.
+**Dispatch a subagent you spawn directly inside a playbook step by its role agent in [Agents](#agents).** Plugin agents register under the plugin namespace, as `pstack-ghcp:<name>`. The chat that receives `/poteto-mode` runs the playbook itself. Routed workflow skills (`arena`, `interrogate`, `swarm`) name their own agents. Respect them.
 
-**Defaults for every `Agent` call.** `run_in_background: true`, full tool access (do not pick a subagent_type that strips MCP), file pointers not inlined context, and an explicit model per role, background workers included. `/setup-pstack` writes `pstack-models.md`, whose per-role lines override the defaults below and the role models in the routed skills (`arena`, `swarm`, `interrogate`). A role with no line keeps its default. A line of `inherit-parent` or `auto` runs the role on the parent model, so omit `model` on the `Agent` call. `poteto-agent` sets no model of its own, so it then runs on the parent model. Each code playbook reads its own line (`feature, refactoring`, `bug-fix`, `perf-issue`, or `hillclimb`), prose and judgment read `judgment and prose`, and trivial mechanical edits read `swarm workers`.
-
-Role defaults for code, prose, judgment, trivial mechanical edits, and the diverse review and design panels are in [Models](#models).
-
-**The `strongest judgment` model is an exception.** It runs outside a panel only when the user named it for this task or two xhigh runs of the same brief on the task's own role model failed their check. Say which. Difficulty alone never qualifies.
-
-**Match the model to the job.** Start from the role's line or default, keep its family, and set the level the job needs. The role's `@level`, or the sheet's `default effort` line, sets its starting level, and `session` starts from the session's level. Panel seats keep their listed level. Raise any other role one step, up to xhigh, for the hardest or subtlest work, lower it one step for judgment, and two or more steps for routine work. No role runs above xhigh unless the sheet sets a higher level on the role's line or the `default effort` line. Verification always runs on the `swarm workers` model (default in the **swarm** skill's Models section). If the `Agent` tool rejects a slug, never pass it again. Fall back to the role's line or default, then the calling skill's fallback, then the closest valid slug of the same family, then omit `model`. Say so.
+**Defaults for every `Agent` call.** `run_in_background: true`, file pointers not inlined context, and the role agent for the job. Never pass `model` or `reasoning_effort`. Each role agent sets both in its frontmatter, and a `/subagents` override from the user replaces them. Feature and refactoring work runs on `pstack-ghcp:worker`. Bug-fix, perf-issue, and hillclimb work runs on `pstack-ghcp:deep-worker`. Read-only judgment runs on `pstack-ghcp:judge`. Verification runs on `pstack-ghcp:worker`.
 
 You own every subagent's work. Review the diff and write your own summary. A second opinion is the same prompt on a model from another family.
 
@@ -116,17 +110,17 @@ Investigation, Bug fix, Perf issue, Hillclimb, Runtime forensics, Trace forensic
 
 **Project playbooks.** A repository can add playbooks of its own under `.agents/playbooks/`, one Markdown file each. Playbooks under `~/.agents/playbooks/` take the same form and apply in every repository; when playbooks from both folders fit, apply the home folder's changes first. Each file's frontmatter names `extends`, the bundled playbook stems it builds on (comma-separated, or empty for a standalone playbook), and `when`, one sentence naming the requests it serves. When the playbook you match is one a project playbook extends, or the task fits a project playbook's `when`, open that file as well. Copy the bundled steps into the todolist verbatim, then apply each change at the step its quoted text names, and stop where the project playbook says to stop. A change is a list item that starts with `**After**`, `**Before**`, `**Replace**` or `**In**` followed by a quoted run of the bundled step's own words. In a playbook with no numbered steps, each paragraph and each list item is a step. Before you apply a project playbook, run `node <plugin>/skills/poteto-mode/scripts/check-playbooks.mjs` from the repository root. It checks both folders and fails when a project playbook extends a playbook this version lacks, or quotes step text this version no longer has, which happens when a pstack upgrade rewrites a step. Report each line it prints to the user and do not guess where an unanchored change belongs.
 
-## Models
+## Agents
 
-Role defaults, set in `plugins/pstack-ghcp/models.json`. A matching role line in the `pstack-models.md` override sheet overrides each at runtime; `/setup-pstack` writes it and lists its path per runtime.
+Each role runs as a plugin agent that sets its own model and reasoning effort in its frontmatter. To change a role's model, the user runs `/subagents`.
 
-- feature, refactoring: `sonnet`
-- bug-fix: `opus`
-- perf-issue: `opus`
-- hillclimb: `opus`
-- judgment and prose: `opus`
-- strongest judgment: `fable`
-
-## Reasoning effort
-
-A role value in the override sheet may name a reasoning effort after its model, as in `opus @xhigh`. Levels on Claude Code: `low`, `medium`, `high`, `xhigh`, `max`. Which ones apply depends on the model. A value without `@` takes the sheet's `default effort` line, a level or `session`, and `session` when the sheet has no such line. On Claude Code, `session` sets no effort. On other runtimes, follow the platform mapping for `session`. Strip the suffix before reading the model: `inherit-parent` or `auto` still omits `model` at every level, and a model name is passed as `model`. Pass the level as the dispatch's effort field and keep the `subagent_type` you would otherwise use. That is `effort` on the Claude Code `Agent` call and `reasoning_effort` on Codex's `spawn_agent`. On Codex, pass `model` and `reasoning_effort` only as the platform mapping's schema check allows. On Muse it is `effort` on a Workflow child; a `subagent_spawn` dispatch keeps the session's effort.
+| Role | Agent | Default model |
+|---|---|---|
+| feature, refactoring | `pstack-ghcp:worker` | gpt-6.2-sol, medium |
+| bug-fix, perf-issue, hillclimb | `pstack-ghcp:deep-worker` | gpt-6.2-sol, high |
+| judgment and prose (read-only) | `pstack-ghcp:judge` | claude-opus-5.5, high |
+| diverse panel seat 1 | `pstack-ghcp:panel-1` | gpt-6.2-sol, high |
+| diverse panel seat 2 | `pstack-ghcp:panel-2` | claude-opus-5.5, high |
+| diverse panel seat 3 | `pstack-ghcp:panel-3` | gemini-4-hydrogen, high |
+| no-comments reviewer | `pstack-ghcp:comment-sicko` | gpt-6.2-sol, low |
+| thermos reviewers | `pstack-ghcp:thermo-nuclear-review-subagent`, `pstack-ghcp:thermo-nuclear-code-quality-review-subagent` | claude-opus-5.5, high |
