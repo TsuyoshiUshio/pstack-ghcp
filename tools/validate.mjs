@@ -109,15 +109,28 @@ const router = at("plugins/pstack-ghcp/skills/poteto-mode/SKILL.md");
 const ROUTER_MAX_BYTES = 9 * 1024;
 if (statSync(router).size > ROUTER_MAX_BYTES) fail(`${show(router)}: ${statSync(router).size} bytes is over ${ROUTER_MAX_BYTES}`);
 
-// Files written in Copilot terms. Later layers add the rest of the plugin.
+// The whole plugin is written in Copilot terms: no other harness's tools, paths, models, or commands.
 const BANNED_TERMS =
-  /\bAgent tool\b|AskUserQuestion|TaskCreate|TaskUpdate|TodoWrite|subagent_type|run_in_background|CLAUDE_CONFIG_DIR|~\/\.claude|\.claude\/|Claude Code|\bCodex\b|\bMuse\b|MiniMax|Antigravity|\bOMP\b|Kimi|Grok Build|DeepSeek|OpenCode|worker\.md|poteto-agent/;
-const agentDir = at("plugins/pstack-ghcp/agents");
-const agentFiles = readdirSync(agentDir).filter((f) => f.endsWith(".agent.md")).map((f) => join(agentDir, f));
-for (const file of [router, ...agentFiles]) {
-  const hit = read(file).match(BANNED_TERMS);
-  if (hit) fail(`${show(file)}: banned term ${hit[0]}`);
+  /\bAgent tool\b|`Agent`|`Skill`|AskUserQuestion|TaskCreate|TaskUpdate|TodoWrite|subagent_type|run_in_background|CLAUDE_CONFIG_DIR|CLAUDE\.md|\bClaude\b(?! (?:family|models?|Opus|Sonnet|Haiku)\b)|\.claude\b|CODEX_HOME|\.codex\b|PI_CODING_AGENT_DIR|\bCodex\b|\bMuse\b|MiniMax|Antigravity|\bOMP\b|Kimi|Grok Build|DeepSeek|OpenCode|worker\.md|poteto-agent|copilot-tools\.md|(?<![\w-])pstack:[a-z]|(?<!claude-)\b(?:opus|sonnet|haiku)\b|(?<![\w/.-])\/loop\b|mcp__|isolation: "worktree"/;
+// Layer 7 rewrites these playbooks and their scripts; it removes this allowlist.
+const BANNED_TERMS_LATER = [
+  "skills/poteto-mode/playbooks/babysit.md",
+  "skills/poteto-mode/playbooks/shipping.md",
+  "skills/poteto-mode/playbooks/session-pickup.md",
+  "skills/poteto-mode/playbooks/worktree-cleanup.md",
+  "skills/poteto-mode/scripts/watch-pr/",
+  "skills/poteto-mode/scripts/worktree-audit.mjs",
+  "skills/poteto-mode/scripts/resume.mjs",
+];
+const plugin = at("plugins/pstack-ghcp");
+for (const file of walk(plugin)) {
+  const inPlugin = relative(plugin, file).replaceAll("\\", "/");
+  if (/\.(png|jpe?g|gif|ico|lockb?)$/i.test(file)) continue;
+  if (BANNED_TERMS_LATER.some((prefix) => inPlugin.startsWith(prefix))) continue;
+  const hits = new Set([...read(file).matchAll(new RegExp(BANNED_TERMS, "g"))].map((m) => m[0]));
+  if (hits.size) fail(`${show(file)}: banned terms ${[...hits].join(", ")}`);
 }
+const agentDir = at("plugins/pstack-ghcp/agents");
 
 // Every writing delegate carries the same operator rules, in exactly one section outside code fences.
 const operatorRules = (file) => {
