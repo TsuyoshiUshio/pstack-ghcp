@@ -14,7 +14,7 @@ Use exactly the words, case and punctuation on the pstack target. Preserve every
 • Second column “Plan and delegate”: “architect” over a planning tree, then “arena” over a grid of six candidates and “swarm” over a node network.
 • Third column “Review and verify”: “interrogate” over a symbolic code diff, then “Test” over a checklist and “Measure” over a bar chart.
 • Right result document with its cyan check: “Verified work”.
-• Customization strip, two aligned groups: “Project playbooks” with “.agents/playbooks/”; “setup-pstack” with “Model and reasoning effort per role”. The leading dot and trailing slash are essential.
+• Customization strip, two aligned groups: “Project playbooks” with “.agents/playbooks/”; “/subagents” with “Model and reasoning effort per role agent”. The leading dot and trailing slash are essential.
 • “Supporting skills” strip: “how”, “why”, “unslop”.
 
 Set the skill names in a legible monospace face compatible with the header's open white lettering. The setup controls and supporting skills sit below the three columns and are not additional process steps. Keep all text verbatim; add no new host, slogan, number, step, or word from either style reference. This must remain the current pstack diagram, restyled in the agent-formal-verify visual language.
