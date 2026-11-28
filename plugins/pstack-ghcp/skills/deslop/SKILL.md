@@ -19,6 +19,6 @@ Check the diff against the branch's base and remove AI-generated slop introduced
 
 - Keep behavior unchanged unless fixing a clear bug.
 - Prefer minimal, focused edits over broad rewrites.
-- After editing, rerun the checks that verified the change (tests, type check, and the driver skill for UI work) and report their results.
+- After editing, rerun the checks that verified the change, such as tests and type checks, and report their results. For UI work, use the project's `verify` skill at `.github/skills/verify/` if it exists. Otherwise, use the Copilot app's `browser` canvas or other browser automation. If you cannot drive the UI, give the user one concrete manual check. Do not claim the work is done without observing the UI.
 - Revert any edit whose check fails.
 - Keep the final summary concise (1-3 sentences).
