@@ -333,6 +333,30 @@ function usageMetrics(usage) {
   return { tokens, aiCredits: nano === null ? null : nano / 1e9, agentModels: [...agentModels] };
 }
 
+// A killed run never writes --usage-output-file; the session log keeps one usage record per model call.
+async function sessionUsage(home, sessionId) {
+  if (!sessionId) return undefined;
+  let text;
+  try {
+    text = await readFile(join(home, 'session-state', sessionId, 'events.jsonl'), 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') return undefined;
+    throw error;
+  }
+  const modelMetrics = {};
+  let totalNanoAiu = 0;
+  for (const raw of text.split(/\r?\n/)) {
+    if (!raw.includes('"session.usage_record"')) continue;
+    let usage;
+    try { usage = JSON.parse(raw).data?.usage; } catch { continue; }
+    if (!usage?.model) continue;
+    const sum = (modelMetrics[usage.model] ??= { usage: {} }).usage;
+    for (const key of Object.values(tokenFields)) sum[key] = (sum[key] ?? 0) + (finite(usage[key]) ?? 0);
+    totalNanoAiu += finite(usage.copilotUsage?.totalNanoAiu) ?? 0;
+  }
+  return Object.keys(modelMetrics).length ? { modelMetrics, totalNanoAiu } : undefined;
+}
+
 async function checkCase(script, cwd, finalFile) {
   try {
     const { stdout } = await execute(process.execPath, [join(here, 'checks', script), cwd, finalFile], { cwd });
@@ -382,6 +406,7 @@ async function runCase(task, variant, prepared, rep, options, cli) {
       usage = await readJson(usageFile);
     } catch (error) {
       if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error;
+      usage = await sessionUsage(prepared.env.COPILOT_HOME, events.sessionId);
     }
     const { agentModels, ...metrics } = usageMetrics(usage);
     Object.assign(record, events, metrics, { model: selectedModel ?? model, subagents: { ...subagents, models: agentModels } });
