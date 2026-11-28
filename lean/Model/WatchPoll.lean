@@ -9,6 +9,13 @@ Sources, in `plugins/pstack-ghcp/skills/poteto-mode/scripts/watch-pr/`:
 * `deadline.ts:9-20`   `WatchDeadline`, `WatchDeadline.remaining`
 * `cli.ts:37-63,122-145,181-192`  the option ranges and the real clock
 
+These line numbers are for the TypeScript watcher of the upstream pstack
+repository. This plugin replaced it with the plain Node port
+`plugins/pstack-ghcp/skills/poteto-mode/scripts/watch-pr-policy.mjs`. The port
+keeps `queryBackoffSeconds`, `noChecksConfirmer`, a `--timeout 0` that never
+expires, and sleeps capped at the remaining deadline. It has no
+`--max-query-errors` option: it stops after five failed reads in a row.
+
 Assumptions the model makes. The code does not guarantee the ones marked (!).
 
 1. (!) Every JavaScript number is a whole, non-negative count of seconds, so it

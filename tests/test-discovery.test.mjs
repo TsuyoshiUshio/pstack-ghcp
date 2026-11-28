@@ -1,7 +1,6 @@
 // A bare `bun test` at the repository root must load the same files as CI's
-// `bun test tests/`. The vendored poteto-mode scripts import packages that
-// only their own `bun install` provides, so loading them from the root fails
-// until some earlier run has installed them.
+// `bun test tests/`. A test file under a skill's scripts that imports packages
+// only its own install provides fails to load from the root.
 import { expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";

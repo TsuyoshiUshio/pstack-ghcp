@@ -11,9 +11,6 @@
 *.code-workspace
 .claude/settings.local.json
 
-# bun deps for the vendored poteto-mode scripts (bootstrap.ts installs them on first run)
-plugins/pstack-ghcp/skills/poteto-mode/scripts/node_modules/
-
 # bun installs fast-check for the statechart tests
 plugins/pstack-ghcp/skills/statechart/scripts/node_modules/
 
