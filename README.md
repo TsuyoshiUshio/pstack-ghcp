@@ -51,6 +51,7 @@ You can also put your goal in the same prompt:
 ```
 
 - [Reference: commands, role agents, and dependencies](docs/reference.md)
+- [Formal verification with TLA+ and code verifiers: setup and use](docs/reference.md#formal-verification)
 - [Migration from pstack-claude](docs/migrating-from-pstack-claude.md)
 
 ## What the evaluation found

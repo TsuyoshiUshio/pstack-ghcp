@@ -93,14 +93,113 @@ A panel needs models from different vendors. When two seats use one vendor famil
 
 Playbooks record their steps in the `todos` table of the Copilot `sql` tool, one row for each step. A step that the agent skips gets `skip: <reason>`. See [poteto-mode](../plugins/pstack-ghcp/skills/poteto-mode/SKILL.md#poteto-mode).
 
+## Formal verification
+
+A test checks the cases that someone wrote. Formal verification checks every case in a stated scope: every order of steps in a model, every input up to a bound, or every input. Three skills do this work. The default playbooks do not call them. Use them for a bug that does much damage and that tests rarely find. Examples are a race, a retry, a state machine, a parser, and unsafe code.
+
+| Skill | What it does | What you get |
+| --- | --- | --- |
+| `create-formal-verification-skill` | Finds the riskiest promise in the code, verifies one property of it, and shows the property fail on a broken variant. | A project skill at `.github/skills/<area>/SKILL.md` with one run command, the bounds, the covered files, and the sync commit. |
+| `statechart` | Checks a TLA+ model with the TLC model checker and draws it as a Mermaid statechart. | `report.md` with the shortest path to each broken rule, and `tlc.out`. Also `chart.mmd` when the model has 500 states or fewer, or when a rule breaks. |
+| `maintain-formal-verification-skill` | Brings a verification back in line after the covered code changed. | One outcome for each check: in sync, updated, bug, or blocked. |
+
+The agent picks the tool for the question:
+
+- **TLA+ and TLC.** The agent uses them when the question is the order of events, for example two workers that update one counter. TLC tries every order in a small model of the design.
+- **A verifier on the code.** The agent uses one when the question is whether the code behaves for every input, for example overflow or a data structure invariant. Dafny and Verus send the check to the SMT solver Z3. CBMC and Kani use a SAT solver by default.
+- **A proof.** The agent uses a proof assistant when a property must hold at every size and a bound is not enough.
+- **Property-based tests.** The agent uses them when no verifier supports the language. The agent tests the real code with generated inputs.
+
+### Set up TLA+ for `statechart`
+
+`statechart` needs a TypeScript runtime, Java 11 or later, and `tla2tools.jar` (TLC 1.7.4). On Windows, the runtime is Node 22.18 to 22.x, or Node 23.6 or later. On macOS and Linux, Bun 1.1.5 or later and Deno 2.0 or later also work. For Java and TLC, use one of these methods.
+
+Method 1 uses [mise](https://mise.jdx.dev/). Install mise once:
+
+```sh
+# Windows
+winget install jdx.mise
+# macOS
+brew install mise
+# Linux
+curl https://mise.run | sh
+```
+
+Make sure that `mise` is on `PATH`. On the first run, `statechart` uses mise to install Temurin Java 25 and `tla2tools.jar` 1.7.4. It checks the SHA-256 of the jar. The first run needs network access. Later runs use the installed copies.
+
+Method 2 uses a Java that you already have.
+
+1. Download [`tla2tools.jar` 1.7.4](https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar).
+2. Set `TLA2TOOLS` to the path of the jar.
+3. If the `java` on `PATH` is older than Java 11, set `JAVA` to the path of a newer `java` binary.
+4. Restart the Copilot CLI or the Copilot app.
+
+On Windows, `setx` keeps the variable for new processes, including the Copilot app:
+
+```powershell
+setx TLA2TOOLS C:\tools\tla2tools.jar
+```
+
+On macOS and Linux, add the variable to your shell profile:
+
+```sh
+export TLA2TOOLS="$HOME/tools/tla2tools.jar"
+```
+
+When `TLA2TOOLS` is set, `statechart` does not use mise. `JAVA` replaces the Java that mise installs.
+
+### Set up a code verifier
+
+The plugin installs no SMT solver or code verifier. `create-formal-verification-skill` picks a tool that the developers of your repository can install. It pins the tool version. It writes the install and run commands into the generated skill. Install that tool before you run the generated skill.
+
+### Use the skills
+
+Start `create-formal-verification-skill`. In the prompt, name the risk:
+
+```text
+/pstack-ghcp:create-formal-verification-skill
+Model-check the retry logic in src/queue/worker.ts. A message must not be processed twice when the lease expires during a retry.
+```
+
+The agent writes the model or proof and runs it. Then it breaks the real code on purpose, and the check must catch the break. Then the agent reverts the break. It reports what it verified, the bounds, what it found, and what it does not cover. If the current code breaks the property, the agent reports the counterexample and does not weaken the property.
+
+Use `statechart` to check a design before you write code, or to show a bug as a path through states:
+
+```text
+/pstack-ghcp:statechart
+Model the checkout flow: cart, paying, paid, failed, refunded. A refund must never happen before payment succeeds. Show me the chart.
+```
+
+In this example, two workers share a counter. Each worker reads the counter and then writes the value plus one. The rule `BothCounted` says that the total is 2 after both workers finish. The report gives this path:
+
+```text
+## BothCounted breaks
+The shortest path has 4 steps:
+0. ta=0 tb=0 pa="idle" pb="idle" total=0
+1. ARead: ta=0 tb=0 pa="read" pb="idle" total=0
+2. BRead: ta=0 tb=0 pa="read" pb="read" total=0
+3. AWrite: ta=0 tb=0 pa="done" pb="read" total=1
+4. BWrite: ta=0 tb=0 pa="done" pb="done" total=1
+```
+
+`statechart` exits with 0 when every rule holds, 1 when a rule breaks, and 2 on an error. When the agent writes a view module, the report and the chart use the reader's words. `state()` names each state, for example "A has read". `step()` names each step, for example "worker A reads the total". These words replace the variable values and the TLA+ action names.
+
+After a change to the covered code, run the maintenance skill:
+
+```text
+/pstack-ghcp:maintain-formal-verification-skill
+```
+
+It runs each check as it is and reads the code changes since the sync commit. It updates only the verification files and confirms that each check can still fail. It tells you whether each failure is drift in the verification or a bug in the code.
+
 ## Dependencies
 
 | Dependency | When you need it |
 | --- | --- |
 | GitHub Copilot CLI or the Copilot app | All workflows. |
 | GitHub CLI, `gh` | Pull request monitoring and shipping. Authenticate with `gh auth login`. |
-| Node.js | The plugin scripts, such as `watch-pr-policy.mjs`, `resume.mjs`, and `worktree-audit.mjs`, and the `statechart` skill. `statechart` runs TypeScript sources directly, so it needs Node 22.18, or 23.6 or later. |
-| Java and TLC | The `statechart` skill. On its first run, it installs both with [mise](https://mise.jdx.dev/) if they are not available. |
+| Node.js | The plugin scripts, such as `watch-pr-policy.mjs`, `resume.mjs`, and `worktree-audit.mjs`, and the `statechart` skill. `statechart` runs TypeScript sources directly, so it needs Node 22.18 to 22.x, or Node 23.6 or later. |
+| Java and TLC | The `statechart` skill. Install [mise](https://mise.jdx.dev/), or set `TLA2TOOLS`. See [Set up TLA+ for `statechart`](#set-up-tla-for-statechart). |
 | Bun | Only to run the repository tests. See [CONTRIBUTING.md](../CONTRIBUTING.md#before-you-open-a-pr). |
 
 Use [create-verification-skill](../plugins/pstack-ghcp/skills/create-verification-skill/SKILL.md) to record how the agent runs and checks your project.
