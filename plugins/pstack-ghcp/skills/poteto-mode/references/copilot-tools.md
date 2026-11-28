@@ -31,7 +31,7 @@ poteto-mode's Subagents section and each skill's Agents section name the role ag
 - The VS Code agents window rejects those agent types as unknown. There, dispatch `agent_type: "general-purpose"` and tell it in the prompt to read its instructions in full first: the `poteto-mode` skill for the worker, judge, and panel agents, `poteto-mode/references/agents/comment-sicko.md` for `pstack-ghcp:comment-sicko`, and the `thermo-nuclear-review` or `thermo-nuclear-code-quality-review` skill for the two reviewers.
 - `readonly: true` (reviewers, explorers, critics) maps to `pstack-ghcp:judge`, or to `explore` for code reading. When a read-only role must run commands, use a panel agent and tell it in the prompt not to write files; review its diff anyway.
 - `run_in_background: true` maps to `mode: "background"`. `mode: "sync"` blocks your turn; use it only when the next step needs the result.
-- Workers that write share this machine on the CLI, so the **swarm** skill's workers and the fan-out playbooks (`autopilot-full`, `autopilot-stack`) isolate writers with worktrees, as on Claude Code. In the Copilot app, `create_session` gives each writer its own worktree session instead; see App and CLI below.
+- Workers that write share this machine on the CLI, so the **swarm** skill's workers and the fan-out playbooks (`autopilot-full`, `autopilot-stack`) isolate writers with worktrees, as on Claude Code. A `task` subagent runs in the parent's directory and branch, so give each swarm worker a worktree path. In the Copilot app, `create_session` gives each stack layer or autopilot owner its own worktree session; see App and CLI below.
 - Keep the rest of the policy unchanged. Pass file pointers not inlined context, give each worker its own worktree or branch when they write, review every subagent's diff yourself.
 
 ## Model names
@@ -63,7 +63,7 @@ The Copilot app loads the same plugin as the CLI and adds session-level tools. U
 
 | pstack need | Copilot app | Copilot CLI |
 |-------------|-------------|-------------|
-| Isolated writer (swarm worker, stack layer, autopilot owner) | `create_session`, one worktree session per writer | `git worktree add` per writer, then `task` workers pointed at it |
+| Isolated writer (stack layer, autopilot owner) | `create_session`, one worktree session per writer | `git worktree add` per writer, then `task` workers pointed at it |
 | Recurring wake-up (`loop`, the `/loop` audit tick, babysit's cadence) | `save_session_automation` on this session | Re-run the step yourself each turn, or ask the user to re-invoke; state the cadence in the decision trail |
 | Coordinate several sessions or repos (`autopilot-full`) | The app's `orchestrate` skill plus `send_session_message` | `task` fan-out with worktrees; `/fleet` for parallel subagents |
 | Stacked PRs (`autopilot-stack`, shipping a stack) | The app's `pr-stack` skill, one child session per layer | `gh` or `origin`, one worktree per layer |

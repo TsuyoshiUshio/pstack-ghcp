@@ -4,6 +4,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { tellsToPassModel } from "./model-directive.mjs";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const problems = [];
@@ -96,17 +97,11 @@ for (const entry of entries) {
   }
 }
 
-// Role agents set their model in frontmatter, and a per-call `model` would
-// override the user's `/subagents` choice. The model sheet is gone.
-const MODEL_DIRECTIVE = /\b(?:set|pass)(?:es)?\s+(?:the\s+)?`model`|\bpass(?:es)?\b[^.]*?\bas\s+(?:the\s+)?(?:`?task`?(?:'s)?\s+)?`model`|`model` comes from/gi;
-const passesModel = (sentence) =>
-  [...sentence.matchAll(MODEL_DIRECTIVE)].some(
-    (m) => !/\b(?:never|not|don't|no)\s+(?:\w+\s+){0,2}$/i.test(sentence.slice(0, m.index)),
-  );
+// The model sheet is gone, and skills dispatch role agents without `model`.
 for (const file of walk(at("plugins/pstack-ghcp")).filter((f) => f.endsWith(".md"))) {
   const text = read(file);
   if (/setup-pstack|pstack-models\.md|models\.json/.test(text)) fail(`${show(file)}: names the removed model sheet`);
-  if (text.split(/(?<=[.!?])\s+|\n/).some(passesModel)) fail(`${show(file)}: tells the agent to pass \`model\``);
+  if (tellsToPassModel(text)) fail(`${show(file)}: tells the agent to pass \`model\``);
 }
 
 const licenses = at("plugins/pstack-ghcp/skills/poteto-mode/references/licenses");
