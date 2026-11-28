@@ -17,6 +17,5 @@
     "skills",
     "subagents",
     "github-copilot"
-  ],
-  "hooks": "hooks/copilot-hooks.json"
+  ]
 }
