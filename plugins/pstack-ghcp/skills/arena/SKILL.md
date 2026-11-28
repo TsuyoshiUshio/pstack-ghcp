@@ -28,7 +28,7 @@ If a candidate produces no output, proceed with N-1 and note the dropout.
 
 ## Phase C: Cross-judge
 
-After all Phase B candidates complete, use `task` with `agent_type: "pstack-ghcp:judge"`, `mode: "background"`, a `name`, and a `prompt`. It is read-only. While you read in Phase D, the judge scores each candidate, by path label, on each rubric criterion and recommends a base. Use `read_agent` once after its completion notification. Check its actual model family as in Phase B. If it shares a runner's family, record `BLOCKED: panel diversity` and do not call the cross-judge independent. If it runs in the parent's model family, say that the judge is not independent of the parent.
+After all Phase B candidates complete, use `task` with `agent_type: "pstack-ghcp:judge"`, `mode: "background"`, a `name`, and a `prompt`. It is read-only. While you read in Phase D, the judge scores each candidate, by path label, on each rubric criterion and recommends a base. Use `read_agent` once after its completion notification. Check its actual model family as in Phase B. If it runs in the parent's model family, say that the judge is not independent of the parent.
 
 ## Phase D: Pick a base
 
@@ -48,11 +48,11 @@ Verify the synthesized artifact like any other output, per the **prove-it-works*
 
 ## Outputs
 
-One synthesized artifact, with a short synthesis note alongside naming the base and why, the cross-judge's verdict or that Phase C skipped the judge, each graft with its source candidate, what was rejected and why, any convergence or dropouts, and the verification result. Include `BLOCKED: panel diversity` if either diversity check failed.
+One synthesized artifact, with a short synthesis note alongside naming the base and why, the cross-judge's verdict or that Phase C skipped the judge, each graft with its source candidate, what was rejected and why, any convergence or dropouts, and the verification result. Include `BLOCKED: panel diversity` if the runner diversity check failed.
 
 ## Agents
 
 Each role runs as a plugin agent that sets its own model and reasoning effort in its frontmatter. Dispatch it by `agent_type` and never pass `model` or `reasoning_effort`, so a `/subagents` override from the user applies. To change a role's model, the user runs `/subagents`.
 
-- arena runners: `pstack-ghcp:panel-1`, `pstack-ghcp:panel-2`, `pstack-ghcp:panel-3`
-- arena cross-judge: `pstack-ghcp:judge` (read-only)
+- arena runners: `pstack-ghcp:panel-1` (gpt-6.2-sol), `pstack-ghcp:panel-2` (claude-opus-5.5), `pstack-ghcp:panel-3` (gemini-4-hydrogen)
+- arena cross-judge: `pstack-ghcp:judge` (claude-opus-5.5, read-only)
