@@ -98,9 +98,11 @@ for (const entry of entries) {
 
 // Role agents set their model in frontmatter, and a per-call `model` would
 // override the user's `/subagents` choice. The model sheet is gone.
+const MODEL_DIRECTIVE = /\b(?:set|pass)(?:es)?\s+(?:the\s+)?`model`|\bpass(?:es)?\b[^.]*?\bas\s+(?:the\s+)?(?:`?task`?(?:'s)?\s+)?`model`|`model` comes from/gi;
 const passesModel = (sentence) =>
-  /\b(?:set|pass)(?:es)?\b.*`model`|`model` comes from/i.test(sentence) &&
-  !/\b(?:never|not|no|don't|without)\b/i.test(sentence);
+  [...sentence.matchAll(MODEL_DIRECTIVE)].some(
+    (m) => !/\b(?:never|not|don't|no)\s+(?:\w+\s+){0,2}$/i.test(sentence.slice(0, m.index)),
+  );
 for (const file of walk(at("plugins/pstack-ghcp")).filter((f) => f.endsWith(".md"))) {
   const text = read(file);
   if (/setup-pstack|pstack-models\.md|models\.json/.test(text)) fail(`${show(file)}: names the removed model sheet`);

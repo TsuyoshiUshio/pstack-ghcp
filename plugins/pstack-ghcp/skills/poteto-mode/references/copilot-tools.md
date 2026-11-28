@@ -103,7 +103,7 @@ Affected skill entry points point here. Most skills need only the tables above. 
 | `arena` | Runners are the panel agents and the cross-judge is `pstack-ghcp:judge`, all with no `model`. |
 | `no-comments` | Dispatch `task` with `agent_type: "pstack-ghcp:comment-sicko"`. |
 | `thermos` | Dispatch two `task` calls with `mode: "background"`, `agent_type: "pstack-ghcp:thermo-nuclear-review-subagent"` and `agent_type: "pstack-ghcp:thermo-nuclear-code-quality-review-subagent"`, each with the same diff and file contents in its prompt. |
-| `swarm` | Workers are `task` calls with `mode: "background"`, each on its own worktree; each `task` keeps the role's `agent_type` and passes no `model`. In the app, create each worker's worktree with `create_session` and keep the same agent types. |
+| `swarm` | Workers are `task` calls with `mode: "background"`, each on its own worktree; each `task` keeps the role's `agent_type` and passes no `model`. Create each worktree with `git worktree add` and give its absolute path in the `task` prompt, in the CLI and the app. |
 | `teach` | Running `how` and `why` in parallel maps to `task` fan-out; image generation uses whatever image tool you have, or skip it and say so. |
 | `why` | Available MCP servers appear in your tool list; there is no `mcp__` prefix convention to scan for. |
 | `figure-it-out` | Each principle skill it names resolves like any other skill (Tool actions above). |
