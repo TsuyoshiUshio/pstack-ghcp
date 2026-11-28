@@ -1,10 +1,10 @@
-# Reading a PR when a cloud session refuses GraphQL
+# Reading a PR without GraphQL
 
-If a cloud session's GitHub proxy refuses GraphQL with HTTP 403, `ship-pr inspect` can report `unavailable`, and `gh pr view`, `gh pr list`, `gh pr checks`, and `gh pr merge` can fail with the same refusal. `watch-pr` switches to the REST reads below at the first such refusal. Keep it as the source of PR status when the fallback works. Use the reads below in that case for what the watcher does not report. Check which REST endpoints the session can reach.
+If a session's GitHub proxy refuses GraphQL with HTTP 403, the merge-safety inspect read fails, and `gh pr view`, `gh pr list`, `gh pr checks`, and `gh pr merge` can fail with the same refusal. The watcher then reports a `status-query` blocker, because it reads GraphQL only. Use the REST reads below for PR status in that case. Check which REST endpoints the session can reach.
 
 ## REST reads
 
-For the original fallback, each command was run in a cloud session with `gh` 2.89.0, most recently on 2026-11-23, except the paginated check-runs, commit statuses, Actions runs, jobs, reviews, and review comments reads, which were run outside one. In that cloud session, `gh api --paginate --slurp` on a pull request list followed the next-page links through 9 pages. These results do not verify Copilot cloud sessions. When a paginated read reports `total_count`, check that it returned that many rows.
+Upstream ran each command with `gh` 2.89.0, most recently on 2026-11-23, in a cloud session that refused GraphQL, except the paginated check-runs, commit statuses, Actions runs, jobs, reviews, and review comments reads, which ran outside one. There, `gh api --paginate --slurp` on a pull request list followed the next-page links through 9 pages. These results do not verify Copilot cloud sessions. When a paginated read reports `total_count`, check that it returned that many rows.
 
 | Fact                                | Command                                                                                          |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------ |
@@ -29,10 +29,10 @@ Read `head.sha`, `draft`, `mergeable`, and `mergeable_state` from the first comm
 
 `gh pr checks` lists both check runs and commit statuses, so read both. A check run is pending until its `status` is `completed`. Its `conclusion` then gives the result: `success` passes; `failure`, `timed_out`, and `action_required` fail; `cancelled`, `skipped`, and `neutral` neither pass nor fail. A commit status carries its result in `state`: `success`, `failure` or `error`, or `pending`. For an Actions check, `details_url` ends in `actions/runs/<run-id>/job/<job-id>`. GitHub answers a log read with HTTP 410 once the log has expired.
 
-`ccr/review_threads` is a proxy-specific route that the current watcher expects in its REST fallback. It is not part of GitHub's REST API. If it is available, it returns one object for each thread, with `resolved`, `outdated`, `path`, `line`, and `comment_ids`. Match `comment_ids` to the review comments to read a thread's text. If the route is unavailable, report thread resolution as unknown. Do not infer it from review comments.
+`ccr/review_threads` is a proxy-specific route. It is not part of GitHub's REST API. If it is available, it returns one object for each thread, with `resolved`, `outdated`, `path`, `line`, and `comment_ids`. Match `comment_ids` to the review comments to read a thread's text. If the route is unavailable, report thread resolution as unknown. Do not infer it from review comments.
 
 ## Limits
 
-- These reads are single snapshots. Nothing here replaces the watcher's rereads, its merge gates, or its check for a head that moved between reads. Reread the PR's head after the other reads, and start again when it changed.
-- Shipping and the merge-safety operations cannot run when the session refuses GraphQL, because `ship-pr` and `gh pr merge` need GraphQL.
+- These reads are single snapshots. They do not give the watcher's rereads, its merge gates, or its check for a head that moved between reads. Reread the PR's head after the other reads, and start again when it changed.
+- Shipping and the merge-safety operations cannot run when the session refuses GraphQL, because the inspect read, the cancel mutations, and `gh pr merge` need GraphQL.
 - A proxy can refuse REST reads with HTTP 403 for repositories the session cannot access.

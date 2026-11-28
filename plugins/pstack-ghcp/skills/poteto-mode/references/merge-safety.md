@@ -1,21 +1,29 @@
 # Merge and restack safety
 
-Use this reference with [Shipping](../playbooks/shipping.md) and before topology changes in [Autopilot-stack](../playbooks/autopilot-stack.md). Keep the existing watcher responsible for CI and blocker classification. These operations add revision and destination checks; they do not grant merge authority.
+Use this reference with [Shipping](../playbooks/shipping.md) and before topology changes in [Autopilot-stack](../playbooks/autopilot-stack.md). Keep the watcher responsible for CI and blocker classification. These operations add revision and destination checks; they do not grant merge authority.
 
 ## Read both pending mechanisms
 
-Use `ship-pr` under the installed plugin's `skills/poteto-mode/scripts/watch-pr/` directory. It owns GitHub transport, parsing, cancellation order, and readback. The watcher and this command share one `LandingRevision` containing the repository, PR number, head OID, base branch, and base OID.
+Read the landing revision and both pending mechanisms with one GraphQL query. The watcher's `READY` verdict carries the same landing revision: the repository, PR number, head OID, base branch, and base OID.
 
 ```sh
-ship-pr inspect --repo "$owner/$repo" --pr "$pr" > "$record_file"
-ship-pr cancel-pending --record "$record_file"
+gh api graphql --jq .data.repository.pullRequest \
+  -f query='query($owner:String!,$repo:String!,$pr:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$pr){id state headRefOid baseRefName baseRefOid autoMergeRequest{enabledAt} mergeQueueEntry{id} mergeCommit{oid}}}}' \
+  -f owner="$owner" -f repo="$repo" -F pr="$pr" > "$record_file"
 ```
 
-Run the installed command by its full path when it is not on PATH. Inspect emits `kind: inspected` with a parsed landing record, including both pending mechanisms and the merge commit when present. Save that record with the verification evidence. Cancellation accepts the saved record, rereads current state, disables auto-merge when present, rereads queue membership, dequeues when needed, and verifies both mechanisms are absent on the same open landing revision. It does not merge, push, retarget, or grant landing authority.
+Save that record with the verification evidence. A non-null `autoMergeRequest` is a pending auto-merge, and a non-null `mergeQueueEntry` is a pending queue entry. A missing field or a failed read never means an absent request.
 
-Only exit 0 with `kind: cancelled` permits the planned topology operation. `changed`, `not-open`, and `still-pending` return exit 1 with the observed record. `unavailable` returns exit 1 with the read or mutation failure. Missing fields and unsupported APIs never mean an absent request. Reconcile those outcomes before rewriting; do not replace the saved record merely to bypass a mismatch.
+To cancel, first read again and compare `state`, `headRefOid`, `baseRefName`, and `baseRefOid` with the saved record. Stop if one changed or the PR is not open. Then disable auto-merge when it is present, and remove the queue entry when it is present:
 
-Establish the affected dependency chain and coordinate with the owner of each branch the operation rewrites first. Inspect and cancel each affected PR, including descendants whose context will change; leave unrelated PRs alone. Cancellation is an observed condition, not a lock against another actor rearming afterward. If state changes, stop and reconcile. Origin must supply an equivalent validated operation through its installed service; this command is GitHub-specific and must not be presented as Origin support.
+```sh
+gh pr merge "$pr" --repo "$owner/$repo" --disable-auto
+gh api graphql -f query='mutation($id:ID!){dequeuePullRequest(input:{id:$id}){clientMutationId}}' -f id="$pr_node_id"
+```
+
+`$pr_node_id` is the record's `id`. Read the PR again after the mutations. Only a readback with `state` `OPEN`, `autoMergeRequest` null, `mergeQueueEntry` null, and the saved head and base permits the planned topology operation. Any other readback, or a failed command, stops the operation until you reconcile it. Do not replace the saved record merely to bypass a mismatch. These commands do not merge, push, retarget, or grant landing authority.
+
+Establish the affected dependency chain and coordinate with the owner of each branch the operation rewrites first. Inspect and cancel each affected PR, including descendants whose context will change; leave unrelated PRs alone. Cancellation is an observed condition, not a lock against another actor rearming afterward. If state changes, stop and reconcile. Origin must supply an equivalent validated operation through its installed service; these commands are GitHub-specific and must not be presented as Origin support.
 
 ## Preserve concurrent writes and child changes
 

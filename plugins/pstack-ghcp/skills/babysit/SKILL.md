@@ -7,7 +7,7 @@ description: Watch an open PR — fix failing CI, handle the straightforward rev
 
 GitHub Copilot analog of Cursor's built-in `/babysit`. The implementation is a loop over `gh` CLI. In the Copilot app, `save_session_automation` on this session paces the re-checks. On the CLI, re-run the check yourself each turn or ask the user to re-invoke, and state the cadence.
 
-Inside poteto-mode, the **Babysit** playbook ([`../poteto-mode/playbooks/babysit.md`](../poteto-mode/playbooks/babysit.md)) supersedes this skill: it owns mode declaration, the merge frontier, stack safety, and the `watch-pr` watcher. This skill stays the standalone `/babysit` entry point for a single PR outside a poteto-mode run.
+Inside poteto-mode, the **Babysit** playbook ([`../poteto-mode/playbooks/babysit.md`](../poteto-mode/playbooks/babysit.md)) supersedes this skill: it owns mode declaration, the merge frontier, stack safety, and the `watch-pr-policy.mjs` watcher. This skill stays the standalone `/babysit` entry point for a single PR outside a poteto-mode run.
 
 ## When to use
 
