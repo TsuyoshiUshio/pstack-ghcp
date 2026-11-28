@@ -109,6 +109,23 @@ const router = at("plugins/pstack-ghcp/skills/poteto-mode/SKILL.md");
 const ROUTER_MAX_BYTES = 9 * 1024;
 if (statSync(router).size > ROUTER_MAX_BYTES) fail(`${show(router)}: ${statSync(router).size} bytes is over ${ROUTER_MAX_BYTES}`);
 
+// The router index names each principle, and its kebab-case title is the file the reader opens.
+const principles = at("plugins/pstack-ghcp/skills/poteto-mode/principles");
+const kebab = (title) => title.toLowerCase().replace(/[^a-z0-9 -]/g, "").trim().replace(/\s+/g, "-");
+const index = read(router).toLowerCase();
+for (const file of readdirSync(principles)) {
+  const title = read(join(principles, file)).match(/^# (.+)$/m)?.[1];
+  if (!title || `${kebab(title)}.md` !== file) fail(`${show(join(principles, file))}: title ${title} does not give the file name`);
+  else if (!index.includes(title.toLowerCase())) fail(`${show(router)}: the Principles index does not name ${title}`);
+}
+for (const file of walk(at("plugins/pstack-ghcp")).filter((f) => f.endsWith(".md"))) {
+  const text = read(file);
+  for (const [, name] of text.matchAll(/principles\/([a-z0-9-]+)\.md/g)) {
+    if (!existsSync(join(principles, `${name}.md`))) fail(`${show(file)}: no principle file ${name}.md`);
+  }
+  if (/(?<![\w/-])principle-[a-z]/.test(text)) fail(`${show(file)}: names a principle-* skill; link the file in principles/`);
+}
+
 // The whole plugin is written in Copilot terms: no other harness's tools, paths, models, or commands.
 const BANNED_TERMS =
   /\bAgent tool\b|`Agent`|`Skill`|AskUserQuestion|TaskCreate|TaskUpdate|TodoWrite|subagent_type|run_in_background|CLAUDE_CONFIG_DIR|CLAUDE\.md|\bClaude\b(?! (?:family|models?|Opus|Sonnet|Haiku)\b)|\.claude\b|CODEX_HOME|\.codex\b|PI_CODING_AGENT_DIR|\bCodex\b|\bMuse\b|MiniMax|Antigravity|\bOMP\b|Kimi|Grok Build|DeepSeek|OpenCode|worker\.md|poteto-agent|copilot-tools\.md|(?<![\w-])pstack:[a-z]|(?<!claude-)\b(?:opus|sonnet|haiku)\b|(?<![\w/.-])\/loop\b|mcp__|isolation: "worktree"/;
