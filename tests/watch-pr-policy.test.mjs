@@ -1,0 +1,170 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+import {
+  changedFacts, decide, EXIT, exitCode, noChecksConfirmer, parseArgs, queryBackoffSeconds, QueryError, readSnapshot, watch,
+} from "../plugins/pstack-ghcp/skills/poteto-mode/scripts/watch-pr-policy.mjs";
+
+const cli = fileURLToPath(new URL("../plugins/pstack-ghcp/skills/poteto-mode/scripts/watch-pr-policy.mjs", import.meta.url));
+const HEAD = "a".repeat(40);
+const BASE = "b".repeat(40);
+
+const pr = (overrides = {}) => ({
+  state: "OPEN", mergedAt: null, isDraft: false, mergeable: "MERGEABLE", mergeStateStatus: "CLEAN", reviewDecision: "APPROVED",
+  headRefOid: HEAD, headRefName: "feature", baseRefName: "main", baseRefOid: BASE,
+  reviewThreads: { pageInfo: { hasNextPage: false }, nodes: [] },
+  checks: [{ __typename: "CheckRun", name: "build", status: "COMPLETED", conclusion: "SUCCESS" }],
+  rollupState: "SUCCESS",
+  ...overrides,
+});
+
+// Serves one GraphQL response per call, so each test scripts every read the watcher makes.
+function fakeGh(...reads) {
+  const calls = [];
+  const gh = (args) => {
+    calls.push(args);
+    const read = reads[Math.min(calls.length - 1, reads.length - 1)];
+    if (read instanceof Error) throw read;
+    const { checks, rollupState, commitOid, ...fields } = read;
+    const statusCheckRollup = checks === null ? null
+      : { state: rollupState, contexts: { pageInfo: { hasNextPage: false }, nodes: checks } };
+    return JSON.stringify({ data: { repository: { pullRequest: {
+      ...fields, commits: { nodes: [{ commit: { oid: commitOid ?? fields.headRefOid, statusCheckRollup } }] },
+    } } } });
+  };
+  gh.calls = calls;
+  return gh;
+}
+
+const never = () => false;
+const snapshot = (gh, number = 1, confirmNoChecks = never) => readSnapshot({ gh, repo: "o/r", number, confirmNoChecks });
+
+test("a clean, approved, mergeable PR is ready with its landing revision", () => {
+  const decision = decide([snapshot(fakeGh(pr()))]);
+  assert.equal(decision.verdict, "READY");
+  assert.deepEqual(decision.landingRevision, { repo: "o/r", pr: 1, headOid: HEAD, baseBranch: "main", baseOid: BASE });
+  assert.equal(exitCode(decision), EXIT.ready);
+});
+
+test("missing checks wait as unreported until the same head stays unreported for a minute", () => {
+  let clock = 1000;
+  const confirm = noChecksConfirmer(() => clock);
+  const gh = fakeGh(pr({ checks: null }));
+  assert.deepEqual(decide([snapshot(gh, 1, confirm)]).reason, { kind: "checks-unreported" });
+  clock += 59;
+  assert.equal(decide([snapshot(gh, 1, confirm)]).verdict, "WAITING");
+  clock += 1;
+  assert.equal(decide([snapshot(gh, 1, confirm)]).verdict, "READY");
+  // A new head starts its own minute.
+  const moved = fakeGh(pr({ checks: null, headRefOid: "c".repeat(40) }));
+  assert.equal(decide([snapshot(moved, 1, confirm)]).verdict, "WAITING");
+});
+
+test("checks reported for an older commit are stale and the read retries", () => {
+  assert.throws(() => snapshot(fakeGh(pr({ commitOid: "d".repeat(40) }))),
+    (error) => error instanceof QueryError && error.kind === "snapshot-changed" && error.retryable);
+});
+
+test("a pending check waits, and a pending review gate is deferred behind it", () => {
+  const gh = fakeGh(pr({
+    reviewDecision: "REVIEW_REQUIRED", mergeStateStatus: "BLOCKED",
+    checks: [{ __typename: "CheckRun", name: "Bugbot", status: "IN_PROGRESS", conclusion: null }],
+  }));
+  const row = snapshot(gh);
+  assert.equal(row.reviewAutomationRunning, true);
+  assert.deepEqual(decide([row]), { verdict: "WAITING", pr: 1, reason: { kind: "pending-checks", pending: ["Bugbot"] } });
+});
+
+test("a required review with settled checks is a merge-gate blocker", () => {
+  const decision = decide([snapshot(fakeGh(pr({ reviewDecision: "REVIEW_REQUIRED", mergeStateStatus: "BLOCKED" })))]);
+  assert.deepEqual(decision.blocker, { kind: "merge-gate", reason: "review-required" });
+  assert.equal(exitCode(decision), EXIT["merge-gate"]);
+});
+
+test("blockers report in order: conflicts, then threads, then CI", () => {
+  const failing = [{ __typename: "StatusContext", context: "ci/legacy", state: "FAILURE" }];
+  const thread = { pageInfo: { hasNextPage: false }, nodes: [{ isResolved: false }, { isResolved: true }] };
+  const all = pr({ mergeable: "CONFLICTING", reviewThreads: thread, checks: failing });
+  assert.equal(decide([snapshot(fakeGh(all))]).blocker.kind, "merge-conflicts");
+  assert.deepEqual(decide([snapshot(fakeGh({ ...all, mergeable: "MERGEABLE" }))]).blocker, { kind: "review-threads", unresolved: 1 });
+  const ci = decide([snapshot(fakeGh(pr({ checks: failing })))]);
+  assert.deepEqual(ci.blocker, { kind: "failing-checks", failed: ["ci/legacy"] });
+  assert.equal(exitCode(ci), EXIT["failing-checks"]);
+});
+
+test("a stack reports the lowest-tier blocker anywhere before a gate lower in the stack", () => {
+  const bottom = snapshot(fakeGh(pr({ isDraft: true })), 1);
+  const top = snapshot(fakeGh(pr({ mergeStateStatus: "DIRTY" })), 2);
+  assert.deepEqual(decide([bottom, top]), { verdict: "BLOCKER", pr: 2, blocker: { kind: "merge-conflicts" } });
+});
+
+test("a stack is complete only when every PR merged", () => {
+  const merged = snapshot(fakeGh(pr({ state: "MERGED", mergedAt: "2026-01-01T00:00:00Z" })), 1);
+  assert.equal(decide([merged, snapshot(fakeGh(pr()), 2)]).pr, 2);
+  assert.deepEqual(decide([merged]), { verdict: "COMPLETE" });
+});
+
+test("a head or base that moves between the two reads discards the snapshot", () => {
+  for (const moved of [{ headRefOid: "e".repeat(40) }, { baseRefOid: "f".repeat(40) }, { baseRefName: "release" }]) {
+    assert.throws(() => snapshot(fakeGh(pr(), pr(moved))),
+      (error) => error.kind === "snapshot-changed" && error.retryable);
+  }
+});
+
+test("mergeability that settles from UNKNOWN is not a change", () => {
+  const before = { ...pr(), mergeable: "UNKNOWN", mergeStateStatus: "UNKNOWN" };
+  assert.deepEqual(changedFacts(before, pr()), []);
+  assert.deepEqual(changedFacts(pr(), { ...pr(), mergeable: "UNKNOWN" }), ["mergeable"]);
+});
+
+test("the watcher reports a wait once, retries a changed snapshot, and ends on ready", async () => {
+  const pending = pr({ checks: [{ __typename: "CheckRun", name: "build", status: "QUEUED", conclusion: null }] });
+  const gh = fakeGh(pending, pending, pending, pending, pr(), pr({ headRefOid: "9".repeat(40) }), pr(), pr());
+  const verdicts = [];
+  let clock = 0;
+  const code = await watch({
+    gh, options: { repo: "o/r", prs: [1], interval: 60, timeout: 3600 },
+    now: () => clock, sleep: async (seconds) => { clock += seconds; }, emit: (v) => verdicts.push(v),
+  });
+  assert.equal(code, 0);
+  assert.deepEqual(verdicts.map((v) => v.verdict), ["WAITING", "READY"]);
+  assert.deepEqual(verdicts.map((v) => v.sequence), [1, 2]);
+});
+
+test("status-only reads once and a failed read is a status-query blocker", async () => {
+  const verdicts = [];
+  const code = await watch({
+    gh: fakeGh(Object.assign(new Error("HTTP 502"), { stderr: "HTTP 502" })),
+    options: { repo: "o/r", prs: [1], interval: 60, timeout: 3600, statusOnly: true },
+    sleep: async () => assert.fail("status-only must not sleep"), emit: (v) => verdicts.push(v),
+  });
+  assert.equal(code, EXIT["status-query"]);
+  assert.equal(verdicts[0].blocker.kind, "status-query");
+});
+
+test("the watcher times out while a PR keeps waiting", async () => {
+  const pending = pr({ checks: [{ __typename: "CheckRun", name: "build", status: "QUEUED", conclusion: null }] });
+  let clock = 0;
+  const verdicts = [];
+  const code = await watch({
+    gh: fakeGh(pending), options: { repo: "o/r", prs: [1], interval: 60, timeout: 300 },
+    now: () => clock, sleep: async (seconds) => { clock += seconds; }, emit: (v) => verdicts.push(v),
+  });
+  assert.equal(code, EXIT.timeout);
+  assert.deepEqual(verdicts.map((v) => v.verdict), ["WAITING", "TIMEOUT"]);
+});
+
+test("query backoff doubles from the interval and caps at five minutes", () => {
+  assert.deepEqual([1, 2, 3, 4].map((failures) => queryBackoffSeconds(30, failures)), [60, 120, 240, 300]);
+});
+
+test("arguments name one PR or a stack, and a bad one exits as a status-query failure", () => {
+  assert.deepEqual(parseArgs(["12", "--repo", "o/r"]).prs, [12]);
+  assert.deepEqual(parseArgs(["--stack-prs", "3,4", "--until-merged"]).prs, [3, 4]);
+  assert.throws(() => parseArgs(["--stack-prs", "3,x"]), /usage/);
+  const run = spawnSync(process.execPath, [cli, "--bogus"], { encoding: "utf8" });
+  assert.equal(run.status, EXIT["status-query"]);
+  assert.match(run.stderr, /unknown argument --bogus/);
+});

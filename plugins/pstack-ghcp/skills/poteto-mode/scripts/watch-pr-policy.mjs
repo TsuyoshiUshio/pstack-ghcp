@@ -1,0 +1,277 @@
+#!/usr/bin/env node
+// GitHub PR watcher for the Babysit and Shipping playbooks. Plain Node, no
+// dependencies. It reads facts with `gh`, classifies them with the pure policy
+// below, and prints one JSON verdict per line.
+//
+//   node watch-pr-policy.mjs <pr> [--repo owner/repo] [--status-only]
+//     [--stack-prs 1,2,3] [--until-merged] [--allow-draft]
+//     [--interval 60] [--timeout 3600]
+//
+// Exit codes: 0 ready, status, or complete; 2 conflicts; 3 review threads;
+// 4 failing CI; 5 timeout; 6 merge gate; 7 status query failed.
+import { execFileSync } from "node:child_process";
+import { realpathSync } from "node:fs";
+import process from "node:process";
+import { fileURLToPath } from "node:url";
+
+export const EXIT = Object.freeze({
+  ready: 0, "merge-conflicts": 2, "review-threads": 3, "failing-checks": 4, timeout: 5, "merge-gate": 6, "status-query": 7,
+});
+export const NO_CHECKS_CONFIRM_SECONDS = 60;
+const AUTOMATION_TOKENS = ["bugbot", "security review", "pr review automation", "review automation"];
+const FACT_FIELDS = ["state", "mergedAt", "isDraft", "mergeable", "mergeStateStatus", "reviewDecision",
+  "headRefOid", "headRefName", "baseRefName", "baseRefOid"];
+// A gate that clears by itself while checks run, so a wait reason reports first.
+const DEFERRED_WHILE_WAITING = new Set(["draft-pr", "review-required", "merge-blocked"]);
+const FAILED_RUN = new Set(["FAILURE", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE"]);
+
+export class QueryError extends Error {
+  constructor(kind, detail, retryable = false) {
+    super(detail);
+    this.kind = kind;
+    this.retryable = retryable;
+  }
+}
+
+export const hasMergeConflict = (facts) =>
+  facts.mergeable === "CONFLICTING" || ["DIRTY", "CONFLICTING"].includes(facts.mergeStateStatus);
+
+// mergeable and mergeStateStatus settle from UNKNOWN on their own; that is not a change.
+export function changedFacts(before, after) {
+  return FACT_FIELDS.filter((field) => {
+    if (["mergeable", "mergeStateStatus"].includes(field) && before[field] === "UNKNOWN") return false;
+    return before[field] !== after[field];
+  });
+}
+
+export function checkKind(node) {
+  if (node.__typename === "StatusContext") {
+    if (["PENDING", "EXPECTED"].includes(node.state)) return "pending";
+    return ["FAILURE", "ERROR"].includes(node.state) ? "failed" : "passed";
+  }
+  if (node.status !== "COMPLETED") return "pending";
+  return FAILED_RUN.has(node.conclusion) ? "failed" : "passed";
+}
+
+// Remembers when each PR head first read with no checks. Only a head that stays
+// unreported for NO_CHECKS_CONFIRM_SECONDS counts as having no CI.
+export function noChecksConfirmer(now = () => Date.now() / 1000) {
+  const firstSeen = new Map();
+  return (number, headRefOid) => {
+    const key = `${number}@${headRefOid}`;
+    if (!firstSeen.has(key)) firstSeen.set(key, now());
+    return now() - firstSeen.get(key) >= NO_CHECKS_CONFIRM_SECONDS;
+  };
+}
+
+// `rollup` is the head commit's statusCheckRollup: { state, checks: [{ name, kind }] } or null.
+export function ciState({ number, facts, rollup, confirmNoChecks }) {
+  if (rollup === null || rollup.checks.length === 0)
+    return { kind: confirmNoChecks(number, facts.headRefOid) ? "ci-none" : "ci-unreported" };
+  const named = (kind) => rollup.checks.filter((check) => check.kind === kind).map((check) => check.name);
+  const failed = named("failed");
+  if (failed.length) return { kind: "ci-failing", failed };
+  const pending = named("pending");
+  if (pending.length) return { kind: "ci-pending", pending };
+  if (facts.mergeStateStatus === "BLOCKED" && ["ERROR", "FAILURE"].includes(rollup.state))
+    return { kind: "ci-failing", failed: [], githubRejected: true };
+  return { kind: "ci-clean" };
+}
+
+function gateReason(row, allowDraft) {
+  if (row.kind === "closed") return "closed-without-merge";
+  const { facts } = row;
+  if (facts.isDraft && !allowDraft) return "draft-pr";
+  if (facts.reviewDecision === "CHANGES_REQUESTED") return "changes-requested";
+  if (facts.mergeStateStatus === "BEHIND") return "behind-base";
+  if (facts.reviewDecision === "REVIEW_REQUIRED") return "review-required";
+  if (facts.mergeStateStatus === "BLOCKED") return "merge-blocked";
+  return null;
+}
+
+function waitReason(row) {
+  if (row.ci.kind === "ci-pending") return { kind: "pending-checks", pending: row.ci.pending };
+  if (row.ci.kind === "ci-unreported") return { kind: "checks-unreported" };
+  if (row.facts.mergeable === "UNKNOWN" || row.facts.mergeStateStatus === "UNKNOWN") return { kind: "mergeability-unknown" };
+  return null;
+}
+
+const TIERS = [
+  (row) => (hasMergeConflict(row.facts) ? { kind: "merge-conflicts" } : null),
+  (row) => (row.threads > 0 ? { kind: "review-threads", unresolved: row.threads } : null),
+  (row) => (row.ci.kind === "ci-failing" ? { ...row.ci, kind: "failing-checks" } : null),
+];
+
+const landingRevision = (row) => ({
+  repo: row.repo, pr: row.number, headOid: row.facts.headRefOid, baseBranch: row.facts.baseRefName, baseOid: row.facts.baseRefOid,
+});
+
+// One decision across the rows, bottom to top. Each blocker tier is checked across
+// every row before the next tier, so the lowest-tier blocker anywhere wins.
+export function decide(rows, { allowDraft = false } = {}) {
+  const open = rows.filter((row) => row.kind !== "merged");
+  if (open.length === 0) return { verdict: "COMPLETE" };
+  for (const tier of TIERS) {
+    for (const row of open) {
+      if (row.kind !== "open") continue;
+      const blocker = tier(row);
+      if (blocker) return { verdict: "BLOCKER", pr: row.number, blocker };
+    }
+  }
+  for (const row of open) {
+    const gate = gateReason(row, allowDraft);
+    if (!gate) continue;
+    if (row.kind === "open" && DEFERRED_WHILE_WAITING.has(gate) && waitReason(row)) continue;
+    return { verdict: "BLOCKER", pr: row.number, blocker: { kind: "merge-gate", reason: gate } };
+  }
+  const frontier = open[0];
+  const wait = waitReason(frontier);
+  if (wait) return { verdict: "WAITING", pr: frontier.number, reason: wait };
+  if (frontier.facts.mergeable !== "MERGEABLE")
+    return { verdict: "WAITING", pr: frontier.number, reason: { kind: "mergeability-unknown" } };
+  return {
+    verdict: "READY", pr: frontier.number, landingRevision: landingRevision(frontier),
+    reviewAutomationRunning: frontier.reviewAutomationRunning, unmerged: open.length,
+  };
+}
+
+export const exitCode = (decision) =>
+  decision.verdict === "BLOCKER" ? EXIT[decision.blocker.kind] : decision.verdict === "TIMEOUT" ? EXIT.timeout : 0;
+
+export const queryBackoffSeconds = (interval, failures) =>
+  Math.min(Math.max(interval, 60) * 2 ** (failures - 1), 300);
+
+const QUERY = `query($owner:String!,$repo:String!,$pr:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$pr){
+state mergedAt isDraft mergeable mergeStateStatus reviewDecision headRefOid headRefName baseRefName baseRefOid
+reviewThreads(first:100){pageInfo{hasNextPage} nodes{isResolved}}
+commits(last:1){nodes{commit{oid statusCheckRollup{state contexts(first:100){pageInfo{hasNextPage} nodes{__typename
+... on CheckRun{name status conclusion} ... on StatusContext{context state}}}}}}}}}}`;
+
+function readPr(gh, repo, number) {
+  const [owner, name] = repo.split("/");
+  let response;
+  try {
+    response = JSON.parse(gh(["api", "graphql", "-f", `query=${QUERY}`, "-f", `owner=${owner}`, "-f", `repo=${name}`, "-F", `pr=${number}`]));
+  } catch (error) {
+    throw new QueryError("status-query", `gh could not read ${repo}#${number}: ${String(error.stderr ?? error.message).trim()}`, true);
+  }
+  const pr = response?.data?.repository?.pullRequest;
+  if (!pr || response.errors) throw new QueryError("status-query", `GitHub returned no PR ${repo}#${number}`);
+  return pr;
+}
+
+const factsOf = (pr) => Object.fromEntries(FACT_FIELDS.map((field) => [field, pr[field]]));
+
+// Reads one PR, then reads it again; any fact that moved between the reads makes
+// the snapshot unusable, so no verdict mixes two revisions.
+export function readSnapshot({ gh, repo, number, confirmNoChecks }) {
+  const pr = readPr(gh, repo, number);
+  const facts = factsOf(pr);
+  const base = { repo, number, facts };
+  if (facts.state === "MERGED" || facts.mergedAt) return { ...base, kind: "merged" };
+  if (facts.state === "CLOSED") return { ...base, kind: "closed" };
+  if (pr.reviewThreads.pageInfo.hasNextPage) throw new QueryError("status-query", `#${number} has more than 100 review threads`);
+  const commit = pr.commits.nodes[0]?.commit;
+  if (commit && commit.oid !== facts.headRefOid)
+    throw new QueryError("snapshot-changed", `#${number} checks are for ${commit.oid}, not head ${facts.headRefOid}`, true);
+  const raw = commit?.statusCheckRollup ?? null;
+  if (raw?.contexts.pageInfo.hasNextPage) throw new QueryError("status-query", `#${number} has more than 100 checks`);
+  const rollup = raw && {
+    state: raw.state,
+    checks: raw.contexts.nodes.map((node) => ({ name: node.name ?? node.context, kind: checkKind(node) })),
+  };
+  const ci = ciState({ number, facts, rollup, confirmNoChecks });
+  const changed = changedFacts(facts, factsOf(readPr(gh, repo, number)));
+  if (changed.length) throw new QueryError("snapshot-changed", `#${number} changed while it was read: ${changed.join(", ")}`, true);
+  return {
+    ...base, kind: "open", ci,
+    threads: pr.reviewThreads.nodes.filter((thread) => !thread.isResolved).length,
+    reviewAutomationRunning: (rollup?.checks ?? []).some((check) =>
+      check.kind === "pending" && AUTOMATION_TOKENS.some((token) => check.name.toLowerCase().includes(token))),
+  };
+}
+
+export function parseArgs(argv) {
+  const options = { interval: 60, timeout: 3600, statusOnly: false, untilMerged: false, allowDraft: false, prs: [] };
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    const value = () => {
+      if (i + 1 >= argv.length) throw new Error(`${arg} needs a value`);
+      return argv[++i];
+    };
+    if (arg === "--repo") options.repo = value();
+    else if (arg === "--status-only") options.statusOnly = true;
+    else if (arg === "--until-merged") options.untilMerged = true;
+    else if (arg === "--allow-draft") options.allowDraft = true;
+    else if (arg === "--stack-prs") options.prs = value().split(",").map(Number);
+    else if (arg === "--interval") options.interval = Number(value());
+    else if (arg === "--timeout") options.timeout = Number(value());
+    else if (/^\d+$/.test(arg) && options.prs.length === 0) options.prs = [Number(arg)];
+    else throw new Error(`unknown argument ${arg}`);
+  }
+  if (options.prs.length === 0 || options.prs.some((pr) => !Number.isInteger(pr) || pr <= 0))
+    throw new Error("usage: watch-pr-policy.mjs <pr> | --stack-prs 1,2,3 [--repo owner/repo] [--status-only] [--until-merged]");
+  return options;
+}
+
+// READY ends the watch unless it waits for the run to land; WAITING never does.
+export const isTerminal = (decision, { statusOnly, untilMerged }) =>
+  statusOnly || decision.verdict === "COMPLETE" || decision.verdict === "BLOCKER" || (decision.verdict === "READY" && !untilMerged);
+
+export async function watch({ gh, options, now = () => Date.now() / 1000, sleep, emit }) {
+  const confirmNoChecks = noChecksConfirmer(now);
+  const deadline = now() + options.timeout;
+  let sequence = 0, failures = 0, lastWaitKey = null;
+  for (;;) {
+    let decision;
+    try {
+      const rows = options.prs.map((number) => readSnapshot({ gh, repo: options.repo, number, confirmNoChecks }));
+      decision = decide(rows, options);
+      failures = 0;
+    } catch (error) {
+      if (!(error instanceof QueryError)) throw error;
+      failures++;
+      if (!error.retryable || options.statusOnly || failures >= 5) {
+        decision = { verdict: "BLOCKER", blocker: { kind: "status-query", detail: error.message } };
+      }
+    }
+    if (decision) {
+      const waitKey = decision.verdict === "WAITING" ? JSON.stringify([decision.pr, decision.reason]) : null;
+      if (!waitKey || waitKey !== lastWaitKey)
+        emit({ schemaVersion: 1, sequence: ++sequence, observedAt: new Date(now() * 1000).toISOString(),
+          mode: options.statusOnly ? "status" : "watch", ...decision });
+      lastWaitKey = waitKey;
+      if (isTerminal(decision, options)) return exitCode(decision);
+    }
+    if (now() >= deadline) {
+      emit({ schemaVersion: 1, sequence: ++sequence, observedAt: new Date(now() * 1000).toISOString(), mode: "watch", verdict: "TIMEOUT" });
+      return EXIT.timeout;
+    }
+    await sleep(failures ? queryBackoffSeconds(options.interval, failures) : options.interval);
+  }
+}
+
+function invokedDirectly() {
+  if (!process.argv[1]) return false;
+  try {
+    return fileURLToPath(import.meta.url) === realpathSync(process.argv[1]);
+  } catch {
+    return false;
+  }
+}
+
+if (invokedDirectly()) {
+  const gh = (args) => execFileSync("gh", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 });
+  try {
+    const options = parseArgs(process.argv.slice(2));
+    options.repo ??= gh(["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"]).trim();
+    process.exitCode = await watch({
+      gh, options,
+      sleep: (seconds) => new Promise((resolve) => setTimeout(resolve, seconds * 1000)),
+      emit: (verdict) => console.log(JSON.stringify(verdict)),
+    });
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = EXIT["status-query"];
+  }
+}
