@@ -5,8 +5,6 @@ description: "Keep a reviewable decision trail for long-running or unattended wo
 
 # Show me your work
 
-On GitHub Copilot, read the [platform mapping](../poteto-mode/references/copilot-tools.md), including its per-skill notes, before following this skill.
-
 Keep one canonical log.
 
 ## The format
@@ -55,7 +53,7 @@ Commit it only when the work is ambitious enough that a reviewer needs the trail
 
 ## Audit the log against the transcript
 
-At the end of the run, before handing back, check the log told the truth. Read this run's transcript under Claude Code's per-project transcripts directory at `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/<encoded-cwd>/`, which `node <plugin>/skills/reflect/scripts/claude-project-dir.mjs` prints. Don't glob across `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/`. That reads unrelated private chats. Walk this run's rows against what actually happened. Each stretch of them begins at one of this run's `start` rows, or at the first row if this run created the log, and ends at the next `start` row of another run:
+At the end of the run, before handing back, check the log told the truth. Read this session's `${COPILOT_HOME:-~/.copilot}/session-state/<session-id>/events.jsonl`. Check that the adjacent `workspace.yaml` and the `session.start` event's `data.context.cwd` identify the current workspace or one of its worktrees. If the session ID is unknown, use the [reflect finder](../reflect/SKILL.md) with this session's opening prompt. Do not read unrelated private chats. Walk this run's rows against what actually happened. Each stretch of them begins at one of this run's `start` rows, or at the first row if this run created the log, and ends at the next `start` row of another run:
 
 - Check that every row maps to a real decision or action.
 - Check that each row's evidence resolves and shows what the row claims.
@@ -65,14 +63,14 @@ Correct the log, not the story. The audit never edits or removes a row, even an 
 
 ## Cross-model review of the trail
 
-Before handing back, spawn a subagent on a model from another family than the one that did the work. Self-review is not a substitute. The subagent reads the audit trail and the run's transcript, then flags what the user should pay attention to. Not a redo of the work, a scan for what's suboptimal or risky.
+Before handing back, use `task` with `agent_type: "pstack-ghcp:judge"` and `mode: "background"`. Give the task a name and a prompt with the audit trail and the run's transcript paths. The reviewer must run on a model from another family than the one that did the work. Self-review is not a substitute. Read the result once with `read_agent` after its notification and check the model in the result or this session's `events.jsonl`. If the reviewer shares the author's model family or you cannot verify that it differs, record `BLOCKED: panel diversity` and do not claim independent review. The subagent reads the audit trail and the run's transcript, then flags what the user should pay attention to. Not a redo of the work, a scan for what's suboptimal or risky.
 
 - Decisions logged with weak or absent evidence.
 - Verification steps skipped or claimed without proof in the transcript.
 - Choices that look risky in hindsight (premature, scope-creeping, papering over a symptom).
 - Gaps the user would otherwise miss on a casual skim.
 
-Every reply for a run that produced a trail ends with an "Attention" section. Lead with the reviewer's model on its own line (`reviewed by <model>`), then list each flag pointing to specific rows or moments. "No flags" is a valid value. The model name is not.
+Every reply for a run that produced a trail ends with an "Attention" section. Lead with the reviewer's model on its own line (`reviewed by <model>`) or the blocked status, then list each flag pointing to specific rows or moments. "No flags" is a valid value after a verified review. The model name is not.
 
 ## Reviewing the trail
 
