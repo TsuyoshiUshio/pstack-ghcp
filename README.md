@@ -4,32 +4,15 @@
 
 # pstack-ghcp
 
-Tell `/poteto-mode` what you want to get done. This plugin for the GitHub Copilot CLI and app picks a proven workflow for a bug fix, a feature, a refactor, a review, pull request monitoring, or shipping. You give Copilot the goal. The workflow keeps the change small and asks Copilot to show how it verified the result.
+Give GitHub Copilot a goal. The pstack-ghcp plugin uses `/poteto-mode` to choose a workflow for your task. Use it in the Copilot app or CLI. For a branch review, use `/thermos`.
 
-Thank you to Lauren Tan (poteto), who wrote the original [pstack](https://github.com/cursor/plugins/tree/main/pstack), and Michael Denyer, who wrote the [pstack-claude port](https://github.com/michael-denyer/pstack-claude). The engineering method is theirs. This version adapts it to GitHub Copilot.
+| You type | Copilot does | You get |
+| --- | --- | --- |
+| `/poteto-mode Fix the search filter that resets when I change pages.` | Reproduces the bug, finds the cause, and verifies the fix. | The cause, the fix, and the failing and passing output. |
+| `/poteto-mode Add a CSV export.` | Plans the change, delegates the code, and checks the result. | The feature, why Copilot chose the design, how it split the work, and any open decisions. |
+| `/poteto-mode Babysit this PR.` | Declares the mode, checks review comments and CI, and fixes problems that the change caused. | The PR status and any blocker that needs your attention. |
 
-## Why a Copilot-only version
-
-We build for GitHub Copilot only. The goals are to pick the right workflow more often, spend fewer tokens on the same work, and use the tools Copilot already provides.
-
-- Skills call Copilot tools by name. They do not translate tool names from other platforms at runtime.
-- Each role agent sets its default model in its `.agent.md` frontmatter. Use Copilot's `/subagents` command to change it.
-- The plugin has no hooks.
-- The `poteto-mode/SKILL.md` rewrite cut the router from about 16 KB to about 9 KB. The plugin went from 68 skills to 43, so Copilot displayed all 43 skill descriptions in the evaluation.
-- `poteto-mode` reads the principle files only when it needs them.
-- The pull request watcher runs on Node.js and uses the GitHub CLI (`gh`).
-
-## What the evaluation found
-
-Copilot picked the expected skill or correctly used no skill in 34 of 36 runs with pstack-ghcp. It did so in 24 of 36 runs with pstack-claude on Copilot and in 6 of 36 runs without a plugin.
-
-![Routing results: pstack-ghcp 34 of 36, pstack-claude 24 of 36, no plugin 6 of 36](assets/eval-routing.svg)
-
-Across six tasks, pstack-ghcp used 0.73x the input tokens and 0.77x the tool calls of pstack-claude. The input ratios were 0.24x for review, 0.70x for planning, 0.89x for a bug fix, 1.02x for investigation, 1.59x for a refactor, and 3.00x for a feature. Each task passed its check in all three runs.
-
-![Input token ratios by task: 0.73x overall, with feature and refactor above 1.00x](assets/eval-tokens.svg)
-
-Features and refactors used more input because Copilot loaded the full Feature and Refactoring playbooks. The runs used `architect` to plan the changes and recorded todos. The playbooks call for a delegated worker, but no worker ran in the refactor runs. The older setup picked a principle instead and skipped the playbooks. See the [evaluation report](eval/results/final-report.md) for the measurements and their limits.
+Lauren Tan wrote the original [pstack](https://github.com/cursor/plugins/tree/main/pstack) and developed its method. Michael Denyer ported that method to more tools in [pstack-claude](https://github.com/michael-denyer/pstack-claude). This plugin adapts the method to GitHub Copilot.
 
 ## Install
 
@@ -55,21 +38,43 @@ Start a new session.
 
 ## Quick start
 
-In chat, type `/poteto-mode <goal>`. Use the [slash and the skill name](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills#using-agent-skills). If another skill has the same name, use `/pstack-ghcp:poteto-mode`.
+Follow the [tutorial to fix a bug and add a feature](docs/getting-started.md). Steps 0 through 4 do not require a GitHub repository.
 
-There is no setup command. You do not need to configure the plugin. To change the model for a role, use `/subagents`.
+After installation, type `/poteto-mode` in a new chat. There is no setup command. If another skill has the same name, use `/pstack-ghcp:poteto-mode`.
 
-Try one of these prompts:
+You can also put your goal in the same prompt:
 
 ```text
 /poteto-mode Fix the search filter that resets when I change pages. Show the failing and passing checks.
 /poteto-mode Add a CSV export. Keep the current report output unchanged.
-/poteto-mode Review this branch for behavior changes. Do not edit files.
+/thermos Review this branch for behavior changes. Do not edit files.
 ```
 
-- [Tutorial: fix a bug and add a feature](docs/getting-started.md)
 - [Reference: commands, role agents, and dependencies](docs/reference.md)
 - [Migration from pstack-claude](docs/migrating-from-pstack-claude.md)
+
+## What the evaluation found
+
+Copilot picked the expected skill or correctly used no skill in 34 of 36 runs with pstack-ghcp. It did so in 24 of 36 runs with pstack-claude on Copilot and in 6 of 36 runs without a plugin.
+
+![Routing results: pstack-ghcp 34 of 36, pstack-claude 24 of 36, no plugin 6 of 36](assets/eval-routing.svg)
+
+Across six tasks, pstack-ghcp used 0.73x the input tokens and 0.77x the tool calls of pstack-claude. AI credits were about the same at 0.98x, and wall time was 1.12x. Each task passed its check in all three runs.
+
+![Input token ratios: 0.73x overall, 0.24x for review, 0.70x for planning, 0.89x for a bug fix, 1.02x for investigation, 1.59x for a refactor, and 3.00x for a feature](assets/eval-tokens.svg)
+
+Features and refactors used more input because Copilot loaded the full Feature and Refactoring playbooks. The runs used `architect` to plan the changes and recorded todos. The playbooks call for a delegated worker, but no worker ran in the refactor runs. The older setup picked a principle instead and skipped the playbooks. See the [evaluation report](eval/results/final-report.md) for the measurements and their limits.
+
+## Why a Copilot-only version
+
+We build for GitHub Copilot only. The goals are to pick the right workflow more often, use fewer tokens for the same work, and use GitHub features such as pull request checks and review threads.
+
+- Skills call Copilot tools by name. They do not translate tool names from other platforms.
+- Each role agent sets its default model in its `.agent.md` frontmatter. Use Copilot's `/subagents` command to change it.
+- The plugin has no hooks.
+- The rewrite cut the `poteto-mode/SKILL.md` router from about 19 KB to about 9 KB. The plugin went from 68 skills to 43. Copilot displayed all 43 skill descriptions in the evaluation.
+- `poteto-mode` reads the principle files only when it needs them.
+- The pull request watcher runs on Node.js and uses the GitHub CLI (`gh`).
 
 ## Data handling
 

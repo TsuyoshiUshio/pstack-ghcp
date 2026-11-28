@@ -37,6 +37,8 @@ The tests need `TLA2TOOLS` and `JAVA` to point to a TLC jar and a Java runtime. 
 
 If you changed an agent, a skill that dispatches an agent, or the plugin manifest, run the plugin in a signed-in Copilot CLI. Use `--plugin-dir plugins/pstack-ghcp` and a temporary `COPILOT_HOME`. Read `session-state/<id>/events.jsonl` to make sure that each subagent ran on the model you expect. The [eval runner](eval/README.md) does this for a set of tasks with variant L.
 
+To try a local checkout, give its absolute path to `copilot plugin marketplace add`. The [install instructions](README.md#install) were tested with Copilot CLI 1.0.118-2.
+
 If you changed a workflow, audit it before you push:
 
 ```shell

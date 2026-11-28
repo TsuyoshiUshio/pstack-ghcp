@@ -1,6 +1,6 @@
 ---
 name: poteto-help
-description: Help Copilot users install pstack, start poteto-mode, and pick a skill, playbook, or principle. Type /pstack-ghcp:poteto-help with a question.
+description: Help Copilot users install pstack, start poteto-mode, and pick a skill, playbook, or principle. Type /poteto-help (or /pstack-ghcp:poteto-help) with a question.
 ---
 
 # Poteto help
