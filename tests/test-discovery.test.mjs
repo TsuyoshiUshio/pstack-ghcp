@@ -1,15 +1,18 @@
 // A bare `bun test` at the repository root must load the same files as CI's
-// `bun test tests/`. The vendored poteto-mode scripts import packages that
-// only their own `bun install` provides, so loading them from the root fails
-// until some earlier run has installed them.
+// `bun test tests/`. A test file under a skill's scripts that imports packages
+// only its own install provides fails to load from the root.
 import { expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const repoRoot = fileURLToPath(new URL("..", import.meta.url));
 
+// Each load runs only this test. A pattern that matches no test makes bun exit 1.
+const sentinel = "pstack test discovery sentinel";
+test(sentinel, () => {});
+
 function loadedFiles(...paths) {
-  const result = spawnSync(process.execPath, ["test", "--test-name-pattern", "^pstack-no-such-test$", ...paths], {
+  const result = spawnSync(process.execPath, ["test", "--test-name-pattern", `^${sentinel}$`, ...paths], {
     cwd: repoRoot,
     encoding: "utf8",
   });

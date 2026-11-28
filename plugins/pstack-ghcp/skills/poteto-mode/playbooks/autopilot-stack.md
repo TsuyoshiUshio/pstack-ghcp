@@ -1,0 +1,8 @@
+### Autopilot-stack
+
+Run [Autopilot-full](autopilot-full.md), but do not merge.
+
+1. **In place of step 5, stop at verified.** Stop when each PR is verified and green at its current head, then hand the PRs to the operator. After the handoff, nobody pushes without the operator's go. Name this file in the app's `save_session_automation` prompt and on every CLI audit re-run so each tick sees the no-merge rule.
+2. **Stack a PR only when it builds on another PR.** This is the one exception to step 3. In the Copilot app, use the app's `pr-stack` skill with one child session per layer. On the CLI, use `gh` and one worktree per layer. Use `origin` instead of `gh` if Autopilot-full selected it. Base the PR on the other PR's branch in place of trunk, per [Opening a PR](opening-a-pr.md). In place of step 2's rebase onto trunk, each PR rebases onto its parent PR's branch, and the stack root rebases onto trunk. A new head on the lower PR restacks the PRs above it, and a PR whose `git patch-id` the restack leaves unchanged keeps its verdict. Before any restack, follow [Merge and restack safety](../references/merge-safety.md): capture the affected chain and its remote heads, cancel auto-merge requests and queue membership for that chain, verify the cancellation, and push with `--force-with-lease=refs/heads/<branch>:<captured-remote-head>`. Record each verdict's head SHA, base SHA, base branch, and patch-id, and send a PR whose verdict may not apply to its new base back through verification.
+
+**Reply:** list each PR with its verdict, in place of what is merge-ready for the operator's click.

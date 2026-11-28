@@ -1,13 +1,20 @@
 /-!
 This model checks the sequential arithmetic of the watch-pr polling loop.
 
-Sources, in `plugins/pstack/skills/poteto-mode/scripts/watch-pr/`:
+Sources, in `plugins/pstack-ghcp/skills/poteto-mode/scripts/watch-pr/`:
 
 * `policy.ts:397-400`  `queryBackoffSeconds`
 * `policy.ts:507-560`  `pollUntilTerminal`
 * `policy.ts:64-86`    `NO_CHECKS_CONFIRM_SECONDS`, `noChecksConfirmer`
 * `deadline.ts:9-20`   `WatchDeadline`, `WatchDeadline.remaining`
 * `cli.ts:37-63,122-145,181-192`  the option ranges and the real clock
+
+These line numbers are for the TypeScript watcher of the upstream pstack
+repository. This plugin replaced it with the plain Node port
+`plugins/pstack-ghcp/skills/poteto-mode/scripts/watch-pr-policy.mjs`. The port
+keeps `queryBackoffSeconds`, `noChecksConfirmer`, a `--timeout 0` that never
+expires, and sleeps capped at the remaining deadline. It has no
+`--max-query-errors` option: it stops after five failed reads in a row.
 
 Assumptions the model makes. The code does not guarantee the ones marked (!).
 

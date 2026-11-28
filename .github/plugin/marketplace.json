@@ -1,0 +1,15 @@
+{
+  "name": "pstack-ghcp",
+  "owner": {
+    "name": "Tsuyoshi Ushio",
+    "url": "https://github.com/TsuyoshiUshio"
+  },
+  "plugins": [
+    {
+      "name": "pstack-ghcp",
+      "source": "./plugins/pstack-ghcp",
+      "version": "0.10.0",
+      "description": "If you want to go fast, go deep first. pstack helps you write less, but higher quality code. rigorous agent workflows you can parallelize with confidence. pstack for GitHub Copilot CLI and app. Original pstack by Lauren Tan (poteto), Claude Code port by Michael Denyer."
+    }
+  ]
+}

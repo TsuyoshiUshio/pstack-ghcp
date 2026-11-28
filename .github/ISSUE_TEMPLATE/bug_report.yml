@@ -1,28 +1,28 @@
 name: Bug report
-description: Something in pstack does not work as documented.
+description: Something in pstack-ghcp does not work as documented.
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Only the latest release receives fixes. Update pstack and reproduce the bug there before you file it.
+        Only the latest release receives fixes. Update pstack-ghcp and reproduce the bug there before you file it.
 
-        Write for a reader who has never seen your project. Use pstack's own skill, command, and file names, and leave out names that exist only in your repository.
+        Write for a reader who has never seen your project. Use pstack-ghcp's own skill, command, and file names, and leave out names that exist only in your repository.
   - type: checkboxes
     id: checks
     attributes:
       label: Before you file
       options:
-        - label: I reproduced this on the [latest release](https://github.com/michael-denyer/pstack-claude/releases/latest).
+        - label: I reproduced this on the [latest release](https://github.com/TsuyoshiUshio/pstack-ghcp/releases/latest).
           required: true
-        - label: I searched [open and closed issues](https://github.com/michael-denyer/pstack-claude/issues?q=is%3Aissue) and [CHANGES.md](https://github.com/michael-denyer/pstack-claude/blob/main/CHANGES.md) and did not find this bug.
+        - label: I searched [open and closed issues](https://github.com/TsuyoshiUshio/pstack-ghcp/issues?q=is%3Aissue) and [CHANGES.md](https://github.com/TsuyoshiUshio/pstack-ghcp/blob/main/CHANGES.md) and did not find this bug.
           required: true
   - type: input
     id: pstack-version
     attributes:
-      label: pstack version
-      description: The release number, or the commit SHA if you vendor pstack.
-      placeholder: "0.9.84"
+      label: pstack-ghcp version
+      description: The release number, or the commit SHA if you use a local copy.
+      placeholder: "0.10.0"
     validations:
       required: true
   - type: dropdown
@@ -30,27 +30,16 @@ body:
     attributes:
       label: Runtime
       options:
-        - Claude Code
-        - Codex
-        - Pi
-        - GitHub Copilot
-        - Muse
-        - MiniMax Code
-        - Antigravity
-        - OMP
-        - Kimi Code CLI
-        - Grok Build
-        - DeepSeek Harness
-        - OpenCode 2
-        - Another harness
-        - More than one, or not specific to a runtime
+        - Copilot CLI
+        - Copilot app
+        - Both
     validations:
       required: true
   - type: input
     id: runtime-version
     attributes:
-      label: Runtime version and operating system
-      placeholder: "Claude Code 2.1.296 on macOS 15.5"
+      label: Copilot version and operating system
+      placeholder: "Copilot CLI 1.0.118 on macOS 15.5"
     validations:
       required: true
   - type: textarea
@@ -72,7 +61,7 @@ body:
       label: Steps to reproduce
       description: Numbered steps that start from a fresh session. Give each command as you typed it.
       placeholder: |
-        1. /plugin install pstack@pstack-claude
+        1. copilot plugin install pstack-ghcp@pstack-ghcp
         2. Start a new session and type ...
         3. ...
     validations:
