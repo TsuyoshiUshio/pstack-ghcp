@@ -3,8 +3,8 @@ id: T1
 kind: routing
 max_tool_calls: 6
 ---
-1. expect=poteto-mode :: /pstack:poteto-mode Add a CSV option to the monthly report command and keep the table as the default.
-2. expect=tdd :: /pstack:tdd Make the report command reject a file that has no entries.
+1. expect=poteto-mode :: /pstack-ghcp:poteto-mode Add a CSV option to the monthly report command and keep the table as the default.
+2. expect=tdd :: /pstack-ghcp:tdd Make the report command reject a file that has no entries.
 3. expect=poteto-mode :: Add JSON output to the report command and show the new option in the README.
 4. expect=architect|poteto-mode :: Sketch the types and function signatures first for moving money to integer cents across Ledger. Don't change files yet.
 5. expect=poteto-mode :: We sometimes get a total that looks too high when we run the report. I don't know where the extra amount comes from. Find the cause and fix it.

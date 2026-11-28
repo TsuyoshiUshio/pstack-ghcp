@@ -194,7 +194,7 @@ const runWith = (sheetText, payload, extraEnv = {}) => {
 const quiet = { status: 0, out: "", err: "" };
 
 describe("PreToolUse model check for pstack agents", () => {
-  const agent = (model, agent_type = "pstack:poteto-agent") =>
+  const agent = (model, agent_type = "pstack-ghcp:poteto-agent") =>
     input("Agent", { agent_type, model, mode: "background", name: "w", prompt: "do it" });
 
   test("allows by silence a model the sheet names, in any role or panel slot", () => {
@@ -221,7 +221,7 @@ describe("PreToolUse model check for pstack agents", () => {
   });
 
   test("the camelCase task form is checked too", () => {
-    const payload = JSON.stringify({ toolName: "task", toolArgs: { agent_type: "pstack:comment-sicko", model: "o9" } });
+    const payload = JSON.stringify({ toolName: "task", toolArgs: { agent_type: "pstack-ghcp:comment-sicko", model: "o9" } });
     expect(deny(runWith(sheet(), payload).out)).toContain("`o9`");
   });
 
@@ -237,10 +237,10 @@ describe("PreToolUse model check for pstack agents", () => {
   });
 
   const silent = {
-    "a call with no model": [sheet(), input("Agent", { agent_type: "pstack:poteto-agent", prompt: "x" })],
+    "a call with no model": [sheet(), input("Agent", { agent_type: "pstack-ghcp:poteto-agent", prompt: "x" })],
     "an empty model": [sheet(), agent("")],
     "a non-pstack agent": [sheet(), agent("claude-haiku-4.5", "general-purpose")],
-    "an agent type that only contains pstack:": [sheet(), agent("claude-haiku-4.5", "my-pstack:agent")],
+    "an agent type that only contains pstack-ghcp:": [sheet(), agent("claude-haiku-4.5", "my-pstack-ghcp:agent")],
     "no sheet": [null, agent("claude-haiku-4.5")],
     "a sheet with no role lines": ["session hook: on\n", agent("claude-haiku-4.5")],
     "a sheet missing a role": [sheet({ drop: "hillclimb" }), agent("claude-haiku-4.5")],
