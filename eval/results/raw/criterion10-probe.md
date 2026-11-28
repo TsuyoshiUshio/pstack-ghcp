@@ -4,7 +4,7 @@
 - Home: the variant B home (marketplace install of `pstack-ghcp@pstack-ghcp` 0.10.0 from branch `tsuyoshiushio-pr9-docs-and-release`).
 - Override in `settings.json` for this run only: `{"subagents":{"agents":{"pstack-ghcp:panel-2":{"model":"gpt-6.2-sol"}}}}`.
 - Command: `copilot -p "/interrogate Should this ledger CLI store money as integer cents or as decimal strings? Keep the verdict short." --model gpt-6.2-sol --reasoning-effort medium --no-ask-user --allow-all-tools`
-- Session: `4fa00111-3440-42bc-9498-e73599017fe1`. Wall 133 s. 47.93 AI credits. n = 1.
+- Session: `4fa00111-3440-42bc-9498-e73599017fe1`. 128.4 s from the first to the last event. 47.93 AI credits. n = 1.
 
 ## Subagent events (events.jsonl)
 

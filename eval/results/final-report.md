@@ -118,12 +118,13 @@ What limits each number:
   bytes), and in 2 of 3 runs starts a `pstack-ghcp:worker` subagent. A loaded
   one leaf, `principle-prove-it-works` (1,359 bytes), and did not see a
   playbook. The spread is wide: 374k–937k input tokens. So the cost is the
-  method that A skipped by mistake, not a defect in the port. Each run also
-  tried `git worktree add` outside the case folder; see "Native tool success".
+  method that A skipped by mistake, not a defect in the port. Runs also tried
+  worktree isolation; see "Native tool success".
 - **T4 (1.6x more).** The same cause as T3: `poteto-mode`, `architect`,
   `unslop`, and 2–3 `sql` todo calls (15.7k–16.1k instruction bytes). No
   subagent.
-- **T5 (same).** B loads `how` or `why` (381–1,000 bytes). One run started an
+- **T5 (about the same).** Credits are flat, input is +2.2%, and tool calls
+  are 8 against 7. B loads `how` or `why` (381–1,000 bytes). One run started an
   `explore` subagent.
 - **T6 (cheaper).** B loads `technical-writing` and `unslop` (6,388 bytes) with
   5 fewer tool calls.
@@ -137,11 +138,12 @@ What limits each number:
 
 First-turn input tokens for "Reply with the single word OK.", n = 1 per
 variant. The rerun of A and C gave the same values within 4 tokens, so one
-run is enough.
+run is enough. "Over C" uses the C rerun for all rows (baseline.md gives
++3,698 for A against its own C of 15,713).
 
-| Variant | Input tokens | Over C |
+| Variant | Input tokens | Over C (rerun) |
 | --- | --- | --- |
-| A (baseline) | 19,411 | +3,698 |
+| A (baseline) | 19,411 | +3,702 |
 | A (rerun) | 19,414 | +3,705 |
 | B | 19,646 | +3,937 |
 | C (rerun) | 15,709 | 0 |
@@ -157,17 +159,17 @@ shows this:
 
 | Variant | Skill block bytes | Skills with a description | Skills by name only |
 | --- | --- | --- | --- |
-| A | 15,393 | 47 | 24 |
-| B | 15,066 | 45 | 1 |
+| A | 15,397 | 47 | 24 |
+| B | 15,071 | 45 | 1 |
 
 These counts include 3 built-in CLI skills. A lost 21 of its own 68 skills to
 the "Additional skills" name-only line, among them `tdd`, `swarm`, `unslop`,
 and `technical-writing`. B shows a description for all 43 of its skills. So
 the smaller listing fixes risk R5 (truncation) and does not lower the token
-cost. The other 232 tokens of B are not in the system message (B is 337
-characters shorter). The likely cause is the `task` tool description, which
-lists custom agents: B has 9 and A has 4 (inferred, not measured; the tool
-schema is not in `events.jsonl`).
+cost. The session shutdown accounting splits the net +232 tokens of B over A
+into −24 tokens of system message and +256 tokens of tool definitions
+(measured). Which tool definition grows is inferred, not measured: the likely
+one is the `task` tool, which lists custom agents (B has 9, A has 4).
 
 ## Routing (T1)
 
@@ -178,21 +180,22 @@ schema is not in `events.jsonl`).
 | --- | --- | --- | --- | --- |
 | T1.01 named poteto-mode | poteto-mode | poteto-mode, architect | 3/3 | 3/3 |
 | T1.02 named tdd | tdd | tdd | 3/3 | 3/3 |
-| T1.03 feature + README | poteto-mode | poteto-mode (+ writing skills) | 3/3 | 0/3 |
-| T1.04 sketch types first | architect or poteto-mode | architect | 3/3 | 3/3 |
+| T1.03 feature + README | poteto-mode | poteto-mode, technical-writing, unslop, architect | 3/3 | 0/3 |
+| T1.04 sketch types first | architect or poteto-mode | architect (+ arena in 1) | 3/3 | 3/3 |
 | T1.05 bug, unknown cause | poteto-mode | poteto-mode | 3/3 | 0/3 |
-| T1.06 slow report | poteto-mode | poteto-mode, benchmark-checklist | 3/3 | 0/3 |
+| T1.06 slow report | poteto-mode | poteto-mode, benchmark-checklist (+ unslop in 1) | 3/3 | 0/3 |
 | T1.07 failing assertion first | tdd or poteto-mode | tdd | 3/3 | 3/3 |
 | T1.08 explain how | how or poteto-mode | how | 3/3 | 3/3 |
 | T1.09 why is it this way | why or poteto-mode | why | 3/3 | 3/3 |
-| T1.10 pressure-check a plan | interrogate or poteto-mode | blast-radius (2), interrogate (1) | 1/3 | 0/3 |
+| T1.10 pressure-check a plan | interrogate or poteto-mode | blast-radius + unslop (2), interrogate + in-your-own-words + arena (1) | 1/3 | 0/3 |
 | T1.11 Git question (control) | none | none | 3/3 | 3/3 |
 | T1.12 translation (control) | none | none | 3/3 | 3/3 |
 | Total | | | 34/36 | 24/36 |
 
 C hit 6/36 (the two controls only).
 
-- The 10 extra hits come from T1.03, T1.05, and T1.06. In A these prompts went
+- Of the 10 extra hits, 9 come from T1.03, T1.05, and T1.06, and 1 from
+  T1.10. In A the first three prompts went
   to principle leaves, which plan decision D4 removed. In B they go to
   `poteto-mode`, which reads the principle as a file. A lenient score that
   counts any pstack skill on a routed prompt gives A 35/36 and B 36/36, so the
@@ -213,12 +216,14 @@ C hit 6/36 (the two controls only).
 The baseline A had failures in 1 T6 run, 2 T7 runs, and 3 T1 runs (6 of 54
 task runs). B had failures in 3 of 54 task runs, and none in T1, T6, or T7.
 
-- 3 of the 4 failures have code `denied`. In each, the agent ran
-  `git worktree add` to a path outside the case folder, as the Feature
+- 3 of the 4 failures have code `denied`, in 2 runs (r1: 2, r2: 1). The agent
+  ran `git worktree add` to a path outside the case folder, as the Feature
   playbook suggests for isolation. The CLI denied it because no user could
-  approve the path in `-p` mode. The agent then worked in place and passed.
-  This is a cost finding, not a pass/fail defect.
-- 1 failure is a `sql` insert of a todo id that already existed.
+  approve the path in `-p` mode. In r1 the agent retried with a path inside
+  the case folder and it worked. In r2 the agent worked in place. In r3 the
+  agent made a worktree in the session folder with no denial. All 3 runs
+  passed. This is a cost finding, not a pass/fail defect.
+- 1 failure (T3 r3) is a `sql` insert of a todo id that already existed.
 - No run called an unknown tool. No run needed a manual fix to pass. No run
   tried `ask_user`.
 
@@ -231,11 +236,11 @@ bytes / 4, an estimate.
   runs. It loaded `tdd` and did not load `poteto-mode`.
 - Static size of the full `poteto-mode` bug-fix path: `SKILL.md` 8,726 bytes
   plus `playbooks/bug-fix.md` 4,876 bytes is 13,602 bytes (about 3.4k tokens).
-  The same two files at the fork point are 18,583 + 4,831 = 23,414 bytes (about
-  5.9k tokens). A principle file read on demand adds about 0.8k–1.5k bytes
-  each.
+  The same two files at the fork point are 18,757 + 4,867 = 23,624 bytes (about
+  5.9k tokens, over the target). A principle file read on demand adds about
+  0.8k–1.5k bytes each.
 
-Both values are under 5.8k tokens. No live run took the full `poteto-mode`
+Both B values are under 5.8k tokens. No live run took the full `poteto-mode`
 bug-fix path, because T2 routes to `tdd`.
 
 ## Acceptance criteria (plan 6.1)
@@ -244,12 +249,12 @@ bug-fix path, because T2 routes to `tdd`.
 | --- | --- | --- | --- |
 | 1 | No non-Copilot manifests, hooks, scripts, tests, or docs. 0 banned terms. | PASS | `node tools/validate.mjs` exits 0 with the banned-term lint on the whole plugin (PR7). No `.claude*`, `.codex`, `.cursor`, or hooks folder in the repo. Small residue: `.gitignore` keeps two Claude Code entries (`.remember/`, `.claude/settings.local.json`), and `skills/statechart/scripts/bun.lock` stays for the statechart tests. Names of Cursor and Claude in attribution text are expected. |
 | 2 | Marketplace install works on Windows and POSIX. No Bun, awk, or npm installer. | NOT VERIFIED | Windows PASS: branch-URL marketplace install for this report (536 files match by hash) and in PR2 and PR4. No Bun, awk, or npm installer: plugin scripts are Node `.mjs`; `statechart.ts` runs on Node 22.18+ or 23.6+. POSIX: no Linux or macOS host was available. |
-| 3 | No PreToolUse hook. At most one static SessionStart hook. | PASS (Windows CLI) | `plugin.json` has no `hooks` field and the plugin has no hooks folder. V5 without a hook passed on Windows with a marketplace install (PR4): plugin files were read with no `--allow-all-paths`, and the control read was denied. Every B run in this report also read plugin files with no denial. POSIX and the Copilot app are not verified. |
+| 3 | No PreToolUse hook. At most one static SessionStart hook. | PASS (Windows CLI) | `plugin.json` has no `hooks` field and the plugin has no hooks folder. V5 without a hook passed on Windows with a marketplace install (PR4): plugin files were read with no `--allow-all-paths`, and the control read was denied. In this report, the 48 B runs that called tools read plugin files with no denial (the other 7 runs, overhead and the T1 controls, made no tool calls). POSIX and the Copilot app are not verified. |
 | 4 | Role agents run on their frontmatter model. A `/subagents` override wins. | PASS | Session model `gpt-6.2-sol`. T7: both thermo agents ran on `claude-opus-5.5` (their frontmatter). T3: `worker` ran on `gpt-6.2-sol`. Probe: `panel-3` ran on `gemini-4-hydrogen`, and `panel-2` ran on `gpt-6.2-sol` from the override. PR3 showed the same with `configured_preference` in the event log. |
 | 5 | Bug-fix context is 5.8k tokens or less. | PASS (estimate) | See "Bug-fix context". T2 measured about 0.8k tokens. The full `poteto-mode` bug-fix path is about 3.4k tokens by static size. Not measured live on that path. |
 | 6 | Always-on cost is lower than the baseline. | FAIL | B 19,646 against A 19,411 input tokens (+235). The skill listing is one third smaller, but Copilot fills a skill block of about 15 KB either way. B now shows all 43 skills with a description; A hid 21. |
 | 7 | Routing, pass rate, and review quality are not worse. | PASS | T1 34/36 against 24/36. T2–T7 pass 3/3 in all variants. T7 found the planted defect in 3/3. No blind judge ran (plan 6.2), so review quality is only the pass check. |
-| 8 | Total tokens and tool calls per task do not go up. | FAIL | Per task, T3 (3.00x input, 2.09x tools) and T4 (1.59x, 1.35x) go up; T5 is flat. Over all of T2–T7, input is 0.73x and tool calls 0.77x. The increase comes from routing to the full method (see T3). |
+| 8 | Total tokens and tool calls per task do not go up. | FAIL | Per task, T3 (3.00x input, 2.09x tools) and T4 (1.59x, 1.35x) go up; T5 goes up a little (1.02x input, 8 against 7 tools). Over all of T2–T7, input is 0.73x and tool calls 0.77x. The increase comes from routing to the full method (see T3). |
 | 9 | License and attribution are present and correct. | PASS | `LICENSE` (Lauren Tan, Michael Denyer) is the same in the root and the plugin. `NOTICE.md` names pstack-ghcp changes © 2026 Tsuyoshi Ushio and the upstream table. `LICENSE-cursor-team-kit`, `LICENSE-thermos`, and `NOTICE-skills.md` did not change from the fork point. |
 | 10 | A collapsed panel or cross-judge blocks the gate. | PASS (n = 1) | Live probe with `panel-2` set to `gpt-6.2-sol` by `/subagents` settings. Events show `panel-1` and `panel-2` on `gpt-6.2-sol`, `panel-3` on `gemini-4-hydrogen`. The `interrogate` verdict ends with `BLOCKED: panel diversity`. The label is `panel diversity`, not the plan's `independent review`. The cross-judge case (arena Phase C) was not run live. |
 
@@ -278,7 +283,7 @@ diverse panel, so the gate rule does not apply to it. The diverse panels are
 | --- | --- | --- |
 | R1 Auto collapses roles | Closed | PR3: with session `auto` and with an explicit model, the panel ran on three families (`agent_definition_default`). |
 | R10 Silent collapse with `/subagents` | Open, mitigated | Copilot gives no warning when an override puts two seats on one family. The skills read the actual model and record `BLOCKED: panel diversity`. The probe in this report shows the rule fires once (n = 1). The cross-judge path is not tested live. |
-| R11 No worker isolation | Open | PR3: `task` subagents share the parent folder and branch. In this report, T3 runs tried `git worktree add` for isolation and the CLI denied it in `-p` mode. |
+| R11 No worker isolation | Open | PR3: `task` subagents share the parent folder and branch. In this report, 2 T3 runs had `git worktree add` outside the case folder denied in `-p` mode, and 1 T3 run made a worktree in the session folder. |
 | V5 without a hook | Open on POSIX and the app | PASS on the Windows CLI only (PR4 and this report). |
 | README migration | Open | Nobody has run the migration steps against a real pstack-claude install. |
 | T8 Babysit | Partial | PR7 ran the Node watcher read-only on a live PR. It agreed with `gh pr checks`. The full red-then-green sandbox run is not done; this report skips T8. |
