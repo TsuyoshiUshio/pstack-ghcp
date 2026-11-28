@@ -15,14 +15,18 @@ Infer the need from the message and the conversation. If it is still unclear, ca
 
 ## Get set up
 
-For the Copilot CLI and app, install the plugin from a terminal and start a new session:
+In the Copilot app, choose **Customize** > **+ Add** > **Manage Marketplace**. Paste `https://github.com/TsuyoshiUshio/pstack-ghcp`. Install **pstack-ghcp**.
+
+For the Copilot CLI, run these commands:
 
 ```shell
 copilot plugin marketplace add TsuyoshiUshio/pstack-ghcp
 copilot plugin install pstack-ghcp@pstack-ghcp
 ```
 
-In CLI chat, type `/pstack-ghcp:<skill>`. In the app, ask for the skill by name. Agents load skills with `skill` and the bare name, such as `poteto-mode`. A skill can load even if the CLI menu omits it. For skills only, use `.github/skills/` in the project or `~/.copilot/skills/` for personal use.
+The app and CLI share installed plugins. Start a new session. There is no setup command.
+
+In chat, type `/<skill>`, such as `/poteto-mode`. If another skill has the same name, use `/pstack-ghcp:<skill>`. Agents load skills with `skill` and the bare name. A skill can load even if the CLI menu omits it. For skills only, use `.github/skills/` in the project or `~/.copilot/skills/` for personal use.
 
 Role models come from agent frontmatter. Check `/subagents` for user overrides before describing a role's model. Panels and subagents cost extra tokens. Use `/subagents` to choose a cheaper model or lower effort, and save poteto-mode for work that needs its checks.
 
