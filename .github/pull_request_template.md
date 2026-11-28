@@ -18,8 +18,7 @@
 
 ## Checklist
 
-- [ ] I ran `bun install --frozen-lockfile`, `bun tools/generate.mjs`, and `bun test tests/`, and committed the generator's output.
-- [ ] `bun tools/generate.mjs --check` exits 0.
-- [ ] I changed model defaults only in `plugins/pstack-ghcp/models.json`, and every Pi model ID is in Pi's catalog for that provider.
+- [ ] `node tools/validate.mjs` exits 0, and I ran `bun test tests/`.
+- [ ] I changed model defaults only in `plugins/pstack-ghcp/models.json`.
 - [ ] If this changes skill behavior, it adds a `CHANGES.md` entry and bumps `VERSION`, or names the release PR that will.
-- [ ] If this touches `plugins/pstack-ghcp/pi/`, `pi-tools.md`, `plugins/pstack-ghcp/hooks/`, `copilot-tools.md`, or `setup-pstack`, I ran the runtime checks that [CONTRIBUTING.md](https://github.com/michael-denyer/pstack-claude/blob/main/CONTRIBUTING.md#before-you-open-a-pr) lists for those paths.
+- [ ] If this touches `plugins/pstack-ghcp/hooks/`, `copilot-tools.md`, or `setup-pstack`, I ran the runtime checks that [CONTRIBUTING.md](https://github.com/TsuyoshiUshio/pstack-ghcp/blob/main/CONTRIBUTING.md#before-you-open-a-pr) lists for those paths.
