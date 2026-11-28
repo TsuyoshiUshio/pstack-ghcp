@@ -30,7 +30,7 @@ Check the state that changes the answer, and mention it only when it does:
 ## Get set up
 
 1. Identify the user's runtime and whether they want a native plugin/package or skills-only installation. Read its section in the [README](https://github.com/michael-denyer/pstack-claude/blob/main/README.md#install) or [shared installation reference](https://github.com/michael-denyer/pstack-claude/blob/main/docs/reference.md#shared-skills-installation), then give the matching install command.
-2. To turn automatic routing off, set `PSTACK_SESSION_HOOK=off` in the environment. To change a role's model or effort, run `/subagents`.
+2. To change a role's model or effort, run `/subagents`.
 3. Offer a first task prompt with a goal and a check that can pass or fail, per [`references/prompting.md`](references/prompting.md). Use the current runtime's invocation syntax from the [slash-command reference](https://github.com/michael-denyer/pstack-claude/blob/main/docs/reference.md#slash-commands).
 
 Before giving runtime-specific instructions or adapting a recipe, read the [Copilot mapping](../poteto-mode/references/copilot-tools.md) when applicable. For other runtimes, use the [runtime support reference](https://github.com/michael-denyer/pstack-claude/blob/main/docs/reference.md#runtime-support).

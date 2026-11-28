@@ -40,11 +40,9 @@ Each role agent sets a default `model` and `reasoningEffort` in its frontmatter.
 
 - Diverse-model panels (`arena`, `interrogate`): the adversarial signal comes from model diversity, so the three panel agents default to three vendors. If a `/subagents` override puts two seats in one family, record `BLOCKED: panel diversity` in the verdict.
 
-## Session routing hook
+## Session routing
 
-The plugin's `SessionStart` hook runs on the Copilot CLI and in the Copilot app. Copilot loads the plugin through its own Copilot manifest and hook file, not the Claude Code ones. The hook prints the routing mandate as the `additionalContext` JSON Copilot injects. `PSTACK_SESSION_HOOK=off` in the environment disables injection. The context names the role agents. The mandate names skills as `pstack-ghcp:<skill>`; on Copilot load them by bare name.
-
-If the mandate is missing from a session (a skills-only install, a Copilot version that drops plugin hook context, or another plugin's hook replacing it), request `poteto-mode` explicitly.
+The plugin has no session hook. Copilot routes by skill description: the `poteto-mode` description names the tasks that start there. If a session does not load it, request `poteto-mode` explicitly.
 
 ## Plugin file access
 
