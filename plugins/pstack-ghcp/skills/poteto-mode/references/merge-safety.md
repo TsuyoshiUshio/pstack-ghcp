@@ -8,13 +8,13 @@ Read the landing revision and both pending mechanisms with one GraphQL query. Th
 
 ```sh
 gh api graphql --jq .data.repository.pullRequest \
-  -f query='query($owner:String!,$repo:String!,$pr:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$pr){id state headRefOid baseRefName baseRefOid autoMergeRequest{enabledAt} mergeQueueEntry{id} mergeCommit{oid}}}}' \
+  -f query='query($owner:String!,$repo:String!,$pr:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$pr){id state headRefOid baseRefName baseRef{target{oid}} autoMergeRequest{enabledAt} mergeQueueEntry{id} mergeCommit{oid}}}}' \
   -f owner="$owner" -f repo="$repo" -F pr="$pr" > "$record_file"
 ```
 
-Save that record with the verification evidence. A non-null `autoMergeRequest` is a pending auto-merge, and a non-null `mergeQueueEntry` is a pending queue entry. A missing field or a failed read never means an absent request.
+Save that record with the verification evidence. A non-null `autoMergeRequest` is a pending auto-merge, and a non-null `mergeQueueEntry` is a pending queue entry. A missing field or a failed read never means an absent request. `baseRef.target.oid` is the live tip of the base branch. Do not use the `baseRefOid` field, because it can lag that tip. An open PR with a null `baseRef` has no usable record.
 
-To cancel, first read again and compare `state`, `headRefOid`, `baseRefName`, and `baseRefOid` with the saved record. Stop if one changed or the PR is not open. Then disable auto-merge when it is present, and remove the queue entry when it is present:
+To cancel, first read again and compare `state`, `headRefOid`, `baseRefName`, and `baseRef.target.oid` with the saved record. Stop if one changed or the PR is not open. Then disable auto-merge when it is present, and remove the queue entry when it is present:
 
 ```sh
 gh pr merge "$pr" --repo "$owner/$repo" --disable-auto

@@ -24,7 +24,8 @@ const FACT_FIELDS = ["state", "mergedAt", "isDraft", "mergeable", "mergeStateSta
   "headRefOid", "headRefName", "baseRefName", "baseRefOid"];
 // A gate that clears by itself while checks run, so a wait reason reports first.
 const DEFERRED_WHILE_WAITING = new Set(["draft-pr", "review-required", "merge-blocked"]);
-const FAILED_RUN = new Set(["FAILURE", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE"]);
+// Only these conclusions pass; every other completed check fails closed.
+const PASSING_RUN = new Set(["SUCCESS", "NEUTRAL", "SKIPPED"]);
 
 export class QueryError extends Error {
   constructor(kind, detail, retryable = false) {
@@ -48,10 +49,10 @@ export function changedFacts(before, after) {
 export function checkKind(node) {
   if (node.__typename === "StatusContext") {
     if (["PENDING", "EXPECTED"].includes(node.state)) return "pending";
-    return ["FAILURE", "ERROR"].includes(node.state) ? "failed" : "passed";
+    return node.state === "SUCCESS" ? "passed" : "failed";
   }
   if (node.status !== "COMPLETED") return "pending";
-  return FAILED_RUN.has(node.conclusion) ? "failed" : "passed";
+  return PASSING_RUN.has(node.conclusion) ? "passed" : "failed";
 }
 
 // Remembers when each PR head first read with no checks. Only a head that stays
@@ -66,9 +67,10 @@ export function noChecksConfirmer(now = () => Date.now() / 1000) {
 }
 
 // `rollup` is the head commit's statusCheckRollup: { state, checks: [{ name, kind }] } or null.
-export function ciState({ number, facts, rollup, confirmNoChecks }) {
+// A PR whose earlier commits passed CI has CI, so an unreported head never counts as none.
+export function ciState({ number, facts, rollup, confirmNoChecks, hadPreviousPassingCi = false }) {
   if (rollup === null || rollup.checks.length === 0)
-    return { kind: confirmNoChecks(number, facts.headRefOid) ? "ci-none" : "ci-unreported" };
+    return { kind: !hadPreviousPassingCi && confirmNoChecks(number, facts.headRefOid) ? "ci-none" : "ci-unreported" };
   const named = (kind) => rollup.checks.filter((check) => check.kind === kind).map((check) => check.name);
   const failed = named("failed");
   if (failed.length) return { kind: "ci-failing", failed };
@@ -143,11 +145,13 @@ export const queryBackoffSeconds = (interval, failures) =>
   Math.min(Math.max(interval, 60) * 2 ** (failures - 1), 300);
 
 const QUERY = `query($owner:String!,$repo:String!,$pr:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$pr){
-state mergedAt isDraft mergeable mergeStateStatus reviewDecision headRefOid headRefName baseRefName baseRefOid
+state mergedAt isDraft mergeable mergeStateStatus reviewDecision headRefOid headRefName baseRefName baseRef{target{oid}}
+history:commits(last:50){nodes{commit{oid statusCheckRollup{state}}}}
 reviewThreads(first:100){pageInfo{hasNextPage} nodes{isResolved}}
 commits(last:1){nodes{commit{oid statusCheckRollup{state contexts(first:100){pageInfo{hasNextPage} nodes{__typename
 ... on CheckRun{name status conclusion} ... on StatusContext{context state}}}}}}}}}}`;
 
+// baseRefOid is the base branch's live tip; GitHub's own baseRefOid field can lag it.
 function readPr(gh, repo, number) {
   const [owner, name] = repo.split("/");
   let response;
@@ -158,7 +162,9 @@ function readPr(gh, repo, number) {
   }
   const pr = response?.data?.repository?.pullRequest;
   if (!pr || response.errors) throw new QueryError("status-query", `GitHub returned no PR ${repo}#${number}`);
-  return pr;
+  const baseRefOid = pr.baseRef?.target?.oid ?? null;
+  if (pr.state === "OPEN" && !baseRefOid) throw new QueryError("status-query", `#${number} base ${pr.baseRefName} has no readable tip`);
+  return { ...pr, baseRefOid };
 }
 
 const factsOf = (pr) => Object.fromEntries(FACT_FIELDS.map((field) => [field, pr[field]]));
@@ -181,7 +187,8 @@ export function readSnapshot({ gh, repo, number, confirmNoChecks }) {
     state: raw.state,
     checks: raw.contexts.nodes.map((node) => ({ name: node.name ?? node.context, kind: checkKind(node) })),
   };
-  const ci = ciState({ number, facts, rollup, confirmNoChecks });
+  const hadPreviousPassingCi = pr.history.nodes.some(({ commit: c }) => c.oid !== facts.headRefOid && c.statusCheckRollup?.state === "SUCCESS");
+  const ci = ciState({ number, facts, rollup, confirmNoChecks, hadPreviousPassingCi });
   const changed = changedFacts(facts, factsOf(readPr(gh, repo, number)));
   if (changed.length) throw new QueryError("snapshot-changed", `#${number} changed while it was read: ${changed.join(", ")}`, true);
   return {
@@ -221,14 +228,22 @@ export function parseArgs(argv) {
 export const isTerminal = (decision, { statusOnly, untilMerged }) =>
   statusOnly || decision.verdict === "COMPLETE" || decision.verdict === "BLOCKER" || (decision.verdict === "READY" && !untilMerged);
 
+// `gh(args, seconds)` runs one gh command; `seconds` is the time left before the deadline.
 export async function watch({ gh, options, now = () => Date.now() / 1000, sleep, emit }) {
   const confirmNoChecks = noChecksConfirmer(now);
-  const deadline = options.timeout > 0 ? now() + options.timeout : Infinity;
+  const deadline = options.timeout > 0 && !options.statusOnly ? now() + options.timeout : Infinity;
+  const bounded = (args) => gh(args, deadline - now());
   let sequence = 0, failures = 0, lastShown = null;
+  const stamp = () => ({ schemaVersion: 1, sequence: ++sequence, observedAt: new Date(now() * 1000).toISOString() });
+  const timeout = () => {
+    emit({ ...stamp(), mode: "watch", verdict: "TIMEOUT" });
+    return EXIT.timeout;
+  };
   for (;;) {
+    if (now() >= deadline) return timeout();
     let decision;
     try {
-      const rows = options.prs.map((number) => readSnapshot({ gh, repo: options.repo, number, confirmNoChecks }));
+      const rows = options.prs.map((number) => readSnapshot({ gh: bounded, repo: options.repo, number, confirmNoChecks }));
       decision = decide(rows, options);
       failures = 0;
     } catch (error) {
@@ -238,19 +253,16 @@ export async function watch({ gh, options, now = () => Date.now() / 1000, sleep,
         decision = { verdict: "BLOCKER", blocker: { kind: "status-query", detail: error.message } };
       }
     }
+    // An observation that finished after the deadline is not reported.
+    if (now() >= deadline) return timeout();
     if (decision) {
       const terminal = isTerminal(decision, options);
       // A verdict that does not end the watch prints only when it changes.
       const shown = terminal ? null : JSON.stringify(decision);
       if (!shown || shown !== lastShown)
-        emit({ schemaVersion: 1, sequence: ++sequence, observedAt: new Date(now() * 1000).toISOString(),
-          mode: options.statusOnly ? "status" : "watch", ...decision });
+        emit({ ...stamp(), mode: options.statusOnly ? "status" : "watch", ...decision });
       lastShown = shown;
       if (terminal) return exitCode(decision);
-    }
-    if (now() >= deadline) {
-      emit({ schemaVersion: 1, sequence: ++sequence, observedAt: new Date(now() * 1000).toISOString(), mode: "watch", verdict: "TIMEOUT" });
-      return EXIT.timeout;
     }
     const seconds = failures ? queryBackoffSeconds(options.interval, failures) : options.interval;
     await sleep(Math.min(seconds, deadline - now()));
@@ -267,7 +279,10 @@ function invokedDirectly() {
 }
 
 if (invokedDirectly()) {
-  const gh = (args) => execFileSync("gh", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 });
+  const gh = (args, seconds = Infinity) => execFileSync("gh", args, {
+    encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024,
+    timeout: Number.isFinite(seconds) ? Math.max(1, Math.ceil(seconds * 1000)) : undefined,
+  });
   try {
     const options = parseArgs(process.argv.slice(2));
     options.repo ??= gh(["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"]).trim();

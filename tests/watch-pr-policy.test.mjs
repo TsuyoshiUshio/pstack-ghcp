@@ -27,11 +27,13 @@ function fakeGh(...reads) {
     calls.push(args);
     const read = reads[Math.min(calls.length - 1, reads.length - 1)];
     if (read instanceof Error) throw read;
-    const { checks, rollupState, commitOid, ...fields } = read;
+    const { checks, rollupState, commitOid, baseRefOid, history = [], ...fields } = read;
     const statusCheckRollup = checks === null ? null
       : { state: rollupState, contexts: { pageInfo: { hasNextPage: false }, nodes: checks } };
     return JSON.stringify({ data: { repository: { pullRequest: {
-      ...fields, commits: { nodes: [{ commit: { oid: commitOid ?? fields.headRefOid, statusCheckRollup } }] },
+      ...fields, baseRef: baseRefOid ? { target: { oid: baseRefOid } } : null,
+      history: { nodes: history.map(([oid, state]) => ({ commit: { oid, statusCheckRollup: state && { state } } })) },
+      commits: { nodes: [{ commit: { oid: commitOid ?? fields.headRefOid, statusCheckRollup } }] },
     } } } });
   };
   gh.calls = calls;
@@ -111,6 +113,50 @@ test("a head or base that moves between the two reads discards the snapshot", ()
     assert.throws(() => snapshot(fakeGh(pr(), pr(moved))),
       (error) => error.kind === "snapshot-changed" && error.retryable);
   }
+});
+
+test("a completed check passes only on success, neutral, or skipped", () => {
+  for (const conclusion of ["CANCELLED", "STALE", "STARTUP_FAILURE", "TIMED_OUT"]) {
+    const row = snapshot(fakeGh(pr({ checks: [{ __typename: "CheckRun", name: "build", status: "COMPLETED", conclusion }] })));
+    assert.equal(decide([row]).blocker?.kind, "failing-checks", conclusion);
+  }
+  const skipped = snapshot(fakeGh(pr({ checks: [{ __typename: "CheckRun", name: "lint", status: "COMPLETED", conclusion: "SKIPPED" }] })));
+  assert.equal(decide([skipped]).verdict, "READY");
+});
+
+test("an unreported head never counts as having no CI when an earlier commit passed CI", () => {
+  const always = () => true;
+  const fresh = pr({ checks: null });
+  assert.equal(snapshot(fakeGh(fresh), 1, always).ci.kind, "ci-none");
+  const pushed = pr({ checks: null, history: [["0".repeat(40), "SUCCESS"], [HEAD, null]] });
+  assert.equal(decide([snapshot(fakeGh(pushed), 1, always)]).verdict, "WAITING");
+});
+
+test("an open PR whose base tip cannot be read is a status-query failure", () => {
+  assert.throws(() => snapshot(fakeGh(pr({ baseRefOid: null }))), (error) => error.kind === "status-query");
+});
+
+test("an observation that ends after the deadline reports a timeout, not its verdict", async () => {
+  let clock = 0;
+  const verdicts = [];
+  const slow = (args, seconds) => { clock += 40; return fakeGh(pr())(args, seconds); };
+  const code = await watch({
+    gh: slow, options: { repo: "o/r", prs: [1], interval: 60, timeout: 10 },
+    now: () => clock, sleep: async () => assert.fail("no sleep after the deadline"), emit: (v) => verdicts.push(v),
+  });
+  assert.equal(code, EXIT.timeout);
+  assert.deepEqual(verdicts.map((v) => v.verdict), ["TIMEOUT"]);
+});
+
+test("each gh call gets the time left before the deadline", async () => {
+  let clock = 0;
+  const budgets = [];
+  const gh = fakeGh(pr());
+  await watch({
+    gh: (args, seconds) => { budgets.push(seconds); clock += 1; return gh(args); },
+    options: { repo: "o/r", prs: [1], interval: 60, timeout: 100 }, now: () => clock, sleep: async () => {}, emit: () => {},
+  });
+  assert.deepEqual(budgets, [100, 99]);
 });
 
 test("mergeability that settles from UNKNOWN is not a change", () => {
