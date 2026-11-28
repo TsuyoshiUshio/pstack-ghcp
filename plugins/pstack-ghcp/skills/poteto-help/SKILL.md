@@ -96,7 +96,7 @@ Close calls:
 
 Not in pstack:
 
-- The Cursor driver skills have no port. The driver policy in poteto-mode's Non-negotiables names the Claude Code equivalents, the `run` skill and a project `verify` skill.
+- The Cursor driver skills have no port. The driver policy in poteto-mode's Non-negotiables names the Copilot equivalents: the shell for a CLI or server, and for a UI a project `verify` skill or the `browser` canvas.
 - `/loop` is a Claude Code bundled skill, and the **plugin-dev:skill-development** skill is Claude Code's skill-authoring guidance.
 - pstack has no orchestrate skill. If the slash menu shows an orchestrate command, another plugin provides it.
 
