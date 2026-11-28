@@ -87,10 +87,24 @@ for (const entry of entries) {
 
   const agents = join(root, "agents");
   for (const file of existsSync(agents) ? readdirSync(agents).filter((f) => f.endsWith(".md")) : []) {
-    const meta = frontmatter(join(agents, file));
-    if (!meta?.name || !meta.description) fail(`${show(join(agents, file))}: name or description is missing`);
-    else if (`${meta.name}.md` !== file) fail(`${show(join(agents, file))}: name ${meta.name} is not the file name`);
+    const path = join(agents, file);
+    const meta = frontmatter(path);
+    if (!file.endsWith(".agent.md")) fail(`${show(path)}: an agent file name ends in .agent.md`);
+    else if (!meta?.name || !meta.description) fail(`${show(path)}: name or description is missing`);
+    else if (`${meta.name}.agent.md` !== file) fail(`${show(path)}: name ${meta.name} is not the file name`);
+    else if (!meta.model) fail(`${show(path)}: model is missing`);
   }
+}
+
+// Role agents set their model in frontmatter, and a per-call `model` would
+// override the user's `/subagents` choice. The model sheet is gone.
+const STALE = [
+  [/setup-pstack|pstack-models\.md|models\.json/, "names the removed model sheet"],
+  [/[Ss]et `model`|pass(?:es)? [^.\n]*as (?:the )?`?(?:task`(?:'s| tool's) )?`model`|`model` comes from/, "tells the agent to pass `model`"],
+];
+for (const file of walk(at("plugins/pstack-ghcp")).filter((f) => f.endsWith(".md"))) {
+  const text = read(file);
+  for (const [pattern, what] of STALE) if (pattern.test(text)) fail(`${show(file)}: ${what}`);
 }
 
 const licenses = at("plugins/pstack-ghcp/skills/poteto-mode/references/licenses");
