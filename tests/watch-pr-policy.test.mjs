@@ -133,6 +133,18 @@ test("the watcher reports a wait once, retries a changed snapshot, and ends on r
   assert.deepEqual(verdicts.map((v) => v.sequence), [1, 2]);
 });
 
+test("under --until-merged a ready PR prints once and the watch ends when the stack merged", async () => {
+  const merged = pr({ state: "MERGED", mergedAt: "2026-01-01T00:00:00Z" });
+  const verdicts = [];
+  let clock = 0;
+  const code = await watch({
+    gh: fakeGh(pr(), pr(), pr(), pr(), merged), options: { repo: "o/r", prs: [1], interval: 60, timeout: 3600, untilMerged: true },
+    now: () => clock, sleep: async (seconds) => { clock += seconds; }, emit: (v) => verdicts.push(v),
+  });
+  assert.equal(code, 0);
+  assert.deepEqual(verdicts.map((v) => v.verdict), ["READY", "COMPLETE"]);
+});
+
 test("status-only reads once and a failed read is a status-query blocker", async () => {
   const verdicts = [];
   const code = await watch({
@@ -156,6 +168,23 @@ test("the watcher times out while a PR keeps waiting", async () => {
   assert.deepEqual(verdicts.map((v) => v.verdict), ["WAITING", "TIMEOUT"]);
 });
 
+test("no sleep runs past the deadline, and a zero timeout never expires", async () => {
+  const pending = pr({ checks: [{ __typename: "CheckRun", name: "build", status: "QUEUED", conclusion: null }] });
+  const slept = [];
+  let clock = 0;
+  await watch({
+    gh: fakeGh(pending), options: { repo: "o/r", prs: [1], interval: 60, timeout: 90 },
+    now: () => clock, sleep: async (seconds) => { slept.push(seconds); clock += seconds; }, emit: () => {},
+  });
+  assert.deepEqual(slept, [60, 30]);
+  clock = 0;
+  const code = await watch({
+    gh: fakeGh(pending, pending, pending, pending, pr()), options: { repo: "o/r", prs: [1], interval: 60, timeout: 0 },
+    now: () => clock, sleep: async (seconds) => { clock += seconds; }, emit: () => {},
+  });
+  assert.equal(code, 0);
+});
+
 test("query backoff doubles from the interval and caps at five minutes", () => {
   assert.deepEqual([1, 2, 3, 4].map((failures) => queryBackoffSeconds(30, failures)), [60, 120, 240, 300]);
 });
@@ -164,6 +193,7 @@ test("arguments name one PR or a stack, and a bad one exits as a status-query fa
   assert.deepEqual(parseArgs(["12", "--repo", "o/r"]).prs, [12]);
   assert.deepEqual(parseArgs(["--stack-prs", "3,4", "--until-merged"]).prs, [3, 4]);
   assert.throws(() => parseArgs(["--stack-prs", "3,x"]), /usage/);
+  assert.throws(() => parseArgs(["1", "--interval", "0"]), /--interval/);
   const run = spawnSync(process.execPath, [cli, "--bogus"], { encoding: "utf8" });
   assert.equal(run.status, EXIT["status-query"]);
   assert.match(run.stderr, /unknown argument --bogus/);

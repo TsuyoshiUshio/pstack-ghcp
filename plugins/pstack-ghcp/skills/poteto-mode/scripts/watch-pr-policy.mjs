@@ -7,6 +7,7 @@
 //     [--stack-prs 1,2,3] [--until-merged] [--allow-draft]
 //     [--interval 60] [--timeout 3600]
 //
+// --timeout 0 watches with no deadline.
 // Exit codes: 0 ready, status, or complete; 2 conflicts; 3 review threads;
 // 4 failing CI; 5 timeout; 6 merge gate; 7 status query failed.
 import { execFileSync } from "node:child_process";
@@ -58,9 +59,9 @@ export function checkKind(node) {
 export function noChecksConfirmer(now = () => Date.now() / 1000) {
   const firstSeen = new Map();
   return (number, headRefOid) => {
-    const key = `${number}@${headRefOid}`;
-    if (!firstSeen.has(key)) firstSeen.set(key, now());
-    return now() - firstSeen.get(key) >= NO_CHECKS_CONFIRM_SECONDS;
+    const head = `${number}@${headRefOid}`;
+    if (!firstSeen.has(head)) firstSeen.set(head, now());
+    return now() - firstSeen.get(head) >= NO_CHECKS_CONFIRM_SECONDS;
   };
 }
 
@@ -209,6 +210,8 @@ export function parseArgs(argv) {
     else if (/^\d+$/.test(arg) && options.prs.length === 0) options.prs = [Number(arg)];
     else throw new Error(`unknown argument ${arg}`);
   }
+  if (!(options.interval > 0 && options.interval <= 2147483.647)) throw new Error("--interval must be above 0 and at most 2147483.647");
+  if (!(Number.isFinite(options.timeout) && options.timeout >= 0)) throw new Error("--timeout must be 0 or more");
   if (options.prs.length === 0 || options.prs.some((pr) => !Number.isInteger(pr) || pr <= 0))
     throw new Error("usage: watch-pr-policy.mjs <pr> | --stack-prs 1,2,3 [--repo owner/repo] [--status-only] [--until-merged]");
   return options;
@@ -220,8 +223,8 @@ export const isTerminal = (decision, { statusOnly, untilMerged }) =>
 
 export async function watch({ gh, options, now = () => Date.now() / 1000, sleep, emit }) {
   const confirmNoChecks = noChecksConfirmer(now);
-  const deadline = now() + options.timeout;
-  let sequence = 0, failures = 0, lastWaitKey = null;
+  const deadline = options.timeout > 0 ? now() + options.timeout : Infinity;
+  let sequence = 0, failures = 0, lastShown = null;
   for (;;) {
     let decision;
     try {
@@ -236,18 +239,21 @@ export async function watch({ gh, options, now = () => Date.now() / 1000, sleep,
       }
     }
     if (decision) {
-      const waitKey = decision.verdict === "WAITING" ? JSON.stringify([decision.pr, decision.reason]) : null;
-      if (!waitKey || waitKey !== lastWaitKey)
+      const terminal = isTerminal(decision, options);
+      // A verdict that does not end the watch prints only when it changes.
+      const shown = terminal ? null : JSON.stringify(decision);
+      if (!shown || shown !== lastShown)
         emit({ schemaVersion: 1, sequence: ++sequence, observedAt: new Date(now() * 1000).toISOString(),
           mode: options.statusOnly ? "status" : "watch", ...decision });
-      lastWaitKey = waitKey;
-      if (isTerminal(decision, options)) return exitCode(decision);
+      lastShown = shown;
+      if (terminal) return exitCode(decision);
     }
     if (now() >= deadline) {
       emit({ schemaVersion: 1, sequence: ++sequence, observedAt: new Date(now() * 1000).toISOString(), mode: "watch", verdict: "TIMEOUT" });
       return EXIT.timeout;
     }
-    await sleep(failures ? queryBackoffSeconds(options.interval, failures) : options.interval);
+    const seconds = failures ? queryBackoffSeconds(options.interval, failures) : options.interval;
+    await sleep(Math.min(seconds, deadline - now()));
   }
 }
 
