@@ -7,8 +7,12 @@ import { fileURLToPath } from "node:url";
 
 const repoRoot = fileURLToPath(new URL("..", import.meta.url));
 
+// Each load runs only this test. A pattern that matches no test makes bun exit 1.
+const sentinel = "pstack test discovery sentinel";
+test(sentinel, () => {});
+
 function loadedFiles(...paths) {
-  const result = spawnSync(process.execPath, ["test", "--test-name-pattern", "^pstack-no-such-test$", ...paths], {
+  const result = spawnSync(process.execPath, ["test", "--test-name-pattern", `^${sentinel}$`, ...paths], {
     cwd: repoRoot,
     encoding: "utf8",
   });
