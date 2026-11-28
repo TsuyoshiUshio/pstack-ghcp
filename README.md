@@ -70,7 +70,7 @@ Features and refactors used more input because Copilot loaded the full Feature a
 We build for GitHub Copilot only. The goals are to pick the right workflow more often, use fewer tokens for the same work, and use GitHub features such as pull request checks and review threads.
 
 - Skills call Copilot tools by name. They do not translate tool names from other platforms.
-- Each role agent sets its default model in its `.agent.md` frontmatter. Use Copilot's `/subagents` command to change it.
+- Each role agent sets its default model in its `.agent.md` frontmatter. To change it, use `/subagents` in the CLI or `settings.json` in the app. See [Role agents and models](docs/reference.md#role-agents-and-models).
 - The plugin has no hooks.
 - The rewrite cut the `poteto-mode/SKILL.md` router from about 19 KB to about 9 KB. The plugin went from 68 skills to 43. Copilot displayed all 43 skill descriptions in the evaluation.
 - `poteto-mode` reads the principle files only when it needs them.

@@ -168,4 +168,4 @@ The [Arena skill](../plugins/pstack-ghcp/skills/arena/SKILL.md) gives several ca
 ## Get help and choose models
 
 - Ask `/poteto-help Which skill should I use to review a diff?` to see a suggested prompt and its source.
-- Use `/subagents` to see or change the model for a role. Keep the three panel seats on different model families. If two seats run on the same family, look for `BLOCKED: panel diversity`. Do not treat that result as a diverse panel.
+- To change the model for a role, use `/subagents` in the CLI. In the app, edit `settings.json`. See [Role agents and models](reference.md#role-agents-and-models). Keep the three panel seats on different model families. If two seats run on the same family, look for `BLOCKED: panel diversity`. Do not treat that result as a diverse panel.
