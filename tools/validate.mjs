@@ -123,7 +123,7 @@ for (const file of walk(at("plugins/pstack-ghcp")).filter((f) => f.endsWith(".md
   for (const [, name] of text.matchAll(/principles\/([a-z0-9-]+)\.md/g)) {
     if (!existsSync(join(principles, `${name}.md`))) fail(`${show(file)}: no principle file ${name}.md`);
   }
-  if (/(?<![\w/-])principle-[a-z]/.test(text)) fail(`${show(file)}: names a principle-* skill; link the file in principles/`);
+  if (/(?<![\w-])principle-[a-z]/.test(text)) fail(`${show(file)}: names a principle-* skill; link the file in principles/`);
 }
 
 // The whole plugin is written in Copilot terms: no other harness's tools, paths, models, or commands.
