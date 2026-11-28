@@ -1,111 +1,105 @@
+<p align="center">
+  <img src="assets/banner.png" alt="pstack-ghcp banner">
+</p>
+
 # pstack-ghcp
 
-pstack-ghcp is a skill stack for the GitHub Copilot CLI and the GitHub Copilot app. It comes from Lauren Tan's [pstack](https://github.com/cursor/plugins/tree/main/pstack), an opinionated Cursor skill stack, through Michael Denyer's multi-harness port [pstack-claude](https://github.com/michael-denyer/pstack-claude). This fork supports Copilot only. The skills use Copilot tool names, the role agents set their models in frontmatter, and the plugin has no hooks.
+Give GitHub Copilot a goal. The pstack-ghcp plugin uses `/poteto-mode` to choose a workflow for your task. Use it in the Copilot app or CLI. For a branch review, use `/thermos`.
 
-Tell `poteto-mode` your goal. It selects the workflow that fits the task, and it keeps your code concise, simple, and verified.
+| You type | Copilot does | You get |
+| --- | --- | --- |
+| `/poteto-mode Fix the search filter that resets when I change pages.` | Reproduces the bug, finds the cause, and verifies the fix. | The cause, the fix, and the failing and passing output. |
+| `/poteto-mode Add a CSV export.` | Plans the change, delegates the code, and checks the result. | The feature, why Copilot chose the design, how it split the work, and any open decisions. |
+| `/poteto-mode Babysit this PR.` | Declares the mode, checks review comments and CI, and fixes problems that the change caused. | The PR status and any blocker that needs your attention. |
+
+Lauren Tan wrote the original [pstack](https://github.com/cursor/plugins/tree/main/pstack) and developed its method. Michael Denyer ported that method to more tools in [pstack-claude](https://github.com/michael-denyer/pstack-claude). This plugin adapts the method to GitHub Copilot.
 
 ## Install
 
-The Copilot CLI and the Copilot app share installed plugins. The steps below were done on Copilot CLI 1.0.118-2.
+The Copilot app and CLI share installed plugins. Install pstack-ghcp in either one.
+
+### Copilot app
+
+1. Choose **Customize** > **+ Add** > **Manage Marketplace**.
+2. Paste `https://github.com/TsuyoshiUshio/pstack-ghcp`.
+3. Install **pstack-ghcp**.
+4. Start a new session.
+
+### Copilot CLI
+
+Run these commands in a terminal:
 
 ```shell
 copilot plugin marketplace add TsuyoshiUshio/pstack-ghcp
 copilot plugin install pstack-ghcp@pstack-ghcp
 ```
 
-To try a local checkout, give its absolute path to `copilot plugin marketplace add`.
+Start a new session.
 
-Type a skill as `/pstack-ghcp:<name>`, for example `/pstack-ghcp:poteto-mode`. The agent can also load a skill by its name. The role agents have the plugin prefix, for example `pstack-ghcp:worker` and `pstack-ghcp:panel-1`.
+## Quick start
 
-## Getting started
+Follow the [tutorial to fix a bug and add a feature](docs/getting-started.md). Steps 0 through 4 do not require a GitHub repository.
+
+After installation, type `/poteto-mode` in a new chat. There is no setup command. If another skill has the same name, use `/pstack-ghcp:poteto-mode`.
+
+You can also put your goal in the same prompt:
 
 ```text
-/pstack-ghcp:poteto-mode Fix the search filter that resets when I change pages.
+/poteto-mode Fix the search filter that resets when I change pages. Show the failing and passing checks.
+/poteto-mode Add a CSV export. Keep the current report output unchanged.
+/thermos Review this branch for behavior changes. Do not edit files.
 ```
 
-For a bug, `poteto-mode` reproduces the failure, uses `how` and `why` to find the cause, delegates the fix to a role agent, and then runs the failing case again. If the fix crosses a function boundary, it uses `architect` before the implementation. You get the fix and the failing and passing evidence.
+- [Reference: commands, role agents, and dependencies](docs/reference.md)
+- [Migration from pstack-claude](docs/migrating-from-pstack-claude.md)
 
-A localized bug with a demonstrated cause can use the [focused-fix exception](plugins/pstack-ghcp/skills/poteto-mode/playbooks/bug-fix.md#focused-fix-exception). Reproduction, verification, and the required independent review still apply.
+## What the evaluation found
 
-[Other playbooks](plugins/pstack-ghcp/skills/poteto-mode/SKILL.md#playbooks) cover features, refactoring, performance, investigation, prototypes, pull request monitoring, shipping, and multi-phase plans.
+Copilot picked the expected skill or correctly used no skill in 34 of 36 runs with pstack-ghcp. It did so in 24 of 36 runs with pstack-claude on Copilot and in 6 of 36 runs without a plugin.
 
-## Models
+![Routing results: pstack-ghcp 34 of 36, pstack-claude 24 of 36, no plugin 6 of 36](assets/eval-routing.svg)
 
-Each role agent in [`plugins/pstack-ghcp/agents/`](plugins/pstack-ghcp/agents/) sets its default `model` and `reasoningEffort` in frontmatter. The skills dispatch by agent name and do not give a model. To change the model of a role, use `/subagents` in Copilot.
+Across six tasks, pstack-ghcp used 0.73x the input tokens and 0.77x the tool calls of pstack-claude. AI credits were about the same at 0.98x, and wall time was 1.12x. Each task passed its check in all three runs.
 
-The three panel agents (`panel-1`, `panel-2`, and `panel-3`) use models from three different vendors by default. A review or design panel needs that diversity. If you give two panel seats models from one vendor family, the panel stops with `BLOCKED: panel diversity`.
+![Input token ratios: 0.73x overall, 0.24x for review, 0.70x for planning, 0.89x for a bug fix, 1.02x for investigation, 1.59x for a refactor, and 3.00x for a feature](assets/eval-tokens.svg)
 
-If your account cannot use a default model, Copilot uses the session model for that agent.
+The tasks that cost more did more of the method. pstack-claude often skipped the method because Copilot could not see the right skill.
 
-## Migrating from pstack-claude
+| Task | Input vs pstack-claude | What pstack-ghcp did | What pstack-claude did |
+| --- | --- | --- | --- |
+| Review | 0.24x | `thermos` with its 2 review agents, 21 tool calls | up to 4 subagents, 84 tool calls |
+| Planning | 0.70x | `technical-writing`, `unslop`, 19 tool calls | 24 tool calls |
+| Bug fix | 0.89x | `tdd`, 10 tool calls | 2 principle files, 12 tool calls |
+| Investigation | 1.02x | `how` or `why`, 8 tool calls | 7 tool calls |
+| Refactor | 1.59x | `poteto-mode`, the Refactoring playbook, `architect`, `unslop`, todos | 1 principle file, no playbook |
+| Feature | 3.00x | `poteto-mode`, the Feature playbook, `architect`, `unslop`, todos, a worker in 2 of 3 runs | 1 principle file, no playbook |
 
-Do these steps if you used `pstack@pstack-claude` on Copilot before.
+Copilot shows skills in a block of about 15 KB. pstack-claude had 68 skills, so 21 of them showed only a name, among them `tdd`, `unslop`, and `technical-writing`. pstack-ghcp has 43 skills with shorter descriptions, and Copilot shows a description for all of them. So Copilot can now find these skills and run them.
 
-1. Remove the old plugin and marketplace:
+See the [evaluation report](eval/results/final-report.md) for the measurements and their limits.
 
-   ```shell
-   copilot plugin uninstall pstack@pstack-claude
-   copilot plugin marketplace remove pstack-claude
-   ```
+## Why a Copilot-only version
 
-2. Install pstack-ghcp as [Install](#install) shows.
+We build for GitHub Copilot only. The goals are to pick the right workflow more often, use fewer tokens for the same work, and use GitHub features such as pull request checks and review threads.
 
-These items changed:
-
-| Before (pstack-claude) | Now (pstack-ghcp) |
-| --- | --- |
-| `/setup-pstack` writes `pstack-models.md`, the model sheet. | Removed. Each role agent sets its default model in frontmatter. Use `/subagents` to change one role. You can delete your old `pstack-models.md`. |
-| A SessionStart hook sends tasks to `poteto-mode`. `PSTACK_SESSION_HOOK=off` turns it off. | Removed. The plugin has no hooks. Type `/pstack-ghcp:poteto-mode`, or ask for it by name. |
-| A PreToolUse hook approves reads in the plugin folder. | Removed. Copilot asks for permission as it does for other plugins. |
-| `/principle-<title>` skills, such as `/principle-prove-it-works`. | Removed. The principles are files in [`poteto-mode/principles/`](plugins/pstack-ghcp/skills/poteto-mode/principles/), and `poteto-mode` reads them. |
-| Project playbooks in `.agents/playbooks/` change bundled steps with `**After**` and `**Before**` items. | Removed. Put a skill with the same name in your repository. It replaces the plugin skill. See the example below. |
-| The `watch-pr` and `ship-pr` scripts need Bun. | The pull request scripts run on Node. You need Bun only to run the repository tests. |
-| Skills are `/pstack:<name>`. Agents are `pstack:worker` and `pstack:poteto-agent`. | Skills are `/pstack-ghcp:<name>`. The agents are role agents, such as `pstack-ghcp:worker` and `pstack-ghcp:judge`. |
-
-If you change a role with `/subagents`, examine the panel seats. When two seats use one vendor family, the panel gate stops with `BLOCKED: panel diversity`.
-
-### Example: replace a project playbook
-
-Before, `.agents/playbooks/bug-fix.md` added one step to the bundled Bug fix playbook:
-
-```markdown
----
-extends: bug-fix
-when: Fixing a bug in this repository.
----
-
-- **After** "Reproduce it yourself on the matching surface" add: Run `make repro` and attach its output.
-```
-
-Now, copy the plugin skill into your repository and change it there. Copilot uses a repository skill before a plugin skill that has the same name.
-
-1. Copy `plugins/pstack-ghcp/skills/poteto-mode/` from this repository to `.github/skills/poteto-mode/` in your repository.
-2. In `.github/skills/poteto-mode/playbooks/bug-fix.md`, add the text to step 1:
-
-   ```markdown
-   1. Reproduce it yourself on the matching surface. Run `make repro` and attach its output. ...
-   ```
-
-Your copy does not get updates from the plugin. Compare it with the plugin version after each update. For a rule that applies to all tasks, use `.github/copilot-instructions.md` and do not copy a skill.
-
-## Details
-
-- [Skills and slash commands](docs/reference.md#slash-commands)
-- [Role agents and models](docs/reference.md#role-agents-and-models)
-- [Dependencies](docs/reference.md#dependencies)
-- [Repository layout and checks](docs/reference.md#maintenance)
+- Skills call Copilot tools by name. They do not translate tool names from other platforms.
+- Each role agent sets its default model in its `.agent.md` frontmatter. To change it, use `/subagents` in the CLI or `settings.json` in the app. See [Role agents and models](docs/reference.md#role-agents-and-models).
+- The plugin has no hooks.
+- The rewrite cut the `poteto-mode/SKILL.md` router from about 19 KB to about 9 KB. The plugin went from 68 skills to 43. Copilot displayed all 43 skill descriptions in the evaluation.
+- `poteto-mode` reads the principle files only when it needs them.
+- The pull request watcher runs on Node.js and uses the GitHub CLI (`gh`).
 
 ## Data handling
 
-pstack-ghcp has no server and no telemetry. When a skill tells your agent to read something, such as a session transcript, that content goes to your model provider. Scripts run on your computer, and the pull request tools use your GitHub CLI login.
+pstack-ghcp has no server and no telemetry. Content the agent reads, such as a session transcript, goes to your model provider. Scripts run on your computer. The pull request tools use your GitHub CLI login.
 
-For a local decision trail, ask for [`show-me-your-work`](plugins/pstack-ghcp/skills/show-me-your-work/SKILL.md). Long or unattended workflows also use it. The trail is not committed by default. If you commit it and push it to a shared pull request, all persons with access to that pull request can read it.
+For a local decision trail, ask for [`show-me-your-work`](plugins/pstack-ghcp/skills/show-me-your-work/SKILL.md). Long or unattended workflows also use it. The trail is not committed by default. If you commit and push it to a shared pull request, anyone with access to that pull request can read it.
 
-To give feedback, open a [GitHub issue](https://github.com/TsuyoshiUshio/pstack-ghcp/issues). Include the pstack-ghcp version, the Copilot CLI or app version, the workflow, and the result. Remove credentials, customer data, private repository links, and sensitive log or configuration values before you post.
+To give feedback, open a [GitHub issue](https://github.com/TsuyoshiUshio/pstack-ghcp/issues). Include the plugin version, the Copilot CLI or app version, the workflow, and the result. Before you post, remove credentials, customer data, private repository links, and sensitive log or configuration values.
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the checks and the repository rules. Report vulnerabilities privately as [SECURITY.md](SECURITY.md) tells you.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the checks and repository rules. Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
 
 ## License
 

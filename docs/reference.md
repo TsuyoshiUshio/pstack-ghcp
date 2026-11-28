@@ -68,9 +68,28 @@ The skills dispatch delegated work to role agents with the `task` tool. Each age
 | `pstack-ghcp:comment-sicko` | Comment review for the `no-comments` skill. |
 | `pstack-ghcp:thermo-nuclear-review-subagent`, `pstack-ghcp:thermo-nuclear-code-quality-review-subagent` | The two reviews that `thermos` runs. |
 
-To change the model or reasoning effort of a role, use `/subagents` in Copilot. If your account cannot use the default model of an agent, Copilot uses the session model.
+If your account cannot use the default model of an agent, Copilot uses the session model.
 
-A panel needs models from different vendors. When two seats use one vendor family, the panel stops with `BLOCKED: panel diversity` and does not give a verdict. If you change a panel seat with `/subagents`, keep the three vendors different.
+To change the model or reasoning effort of a role, use one of these methods:
+
+- In the Copilot CLI, enter `/subagents` and select the agent.
+- In the Copilot app, there is no `/subagents` command. Edit `~/.copilot/settings.json` (`%USERPROFILE%\.copilot\settings.json` on Windows), then restart the app.
+
+Both methods write the `subagents.agents` setting. The key is the full agent name with the `pstack-ghcp:` prefix. This example runs `judge` on a smaller model:
+
+```json
+{
+	"subagents": {
+		"agents": {
+			"pstack-ghcp:judge": { "model": "claude-haiku-4.5", "effortLevel": "medium" }
+		}
+	}
+}
+```
+
+For all fields of this setting, see [`settings.json` in the Copilot CLI configuration directory reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-config-dir-reference). To remove a change, delete the entry for that agent.
+
+A panel needs models from different vendors. When two seats use one vendor family, the panel stops with `BLOCKED: panel diversity` and does not give a verdict. If you change a panel seat, keep the three vendors different.
 
 Playbooks record their steps in the `todos` table of the Copilot `sql` tool, one row for each step. A step that the agent skips gets `skip: <reason>`. See [poteto-mode](../plugins/pstack-ghcp/skills/poteto-mode/SKILL.md#poteto-mode).
 
