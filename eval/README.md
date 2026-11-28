@@ -61,9 +61,11 @@ cases only have `record.json`. Use `--run-id` to name a new run directory.
   come from non-main agent usage entries.
 - **Wall time.** Elapsed time for the Copilot process, excluding setup and
   checks. The T1 cap requests termination at the sixth tool start. Events
-  already in transit can still arrive. A truncated case may lack usage.
+  already in transit can still arrive. A truncated case has no `usage.json`, so
+  the runner sums the `session.usage_record` events in the variant's session log.
 - **Instructions and routing.** Instruction bytes add reported skill content
-  lengths and characters returned by `view` inside the variant's plugin root.
+  lengths, built-in Copilot skills included, and characters returned by `view`
+  inside the variant's plugin root.
   Routing uses `skill` tool starts, not the startup skill catalog. A T1 case
   hits if any expected skill loads, or if none loads for `expect=none`.
 - **Pass rate.** T1 uses routing hits. Other tasks use their check result.
