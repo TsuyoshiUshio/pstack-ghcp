@@ -119,8 +119,12 @@ for (const file of [router, ...agentFiles]) {
   if (hit) fail(`${show(file)}: banned term ${hit[0]}`);
 }
 
-// Every writing delegate carries the same operator rules.
-const operatorRules = (file) => read(file).replace(/\r\n/g, "\n").match(/^## Operator rules\n[\s\S]*?(?=^## |(?![\s\S]))/m)?.[0].trim();
+// Every writing delegate carries the same operator rules, in exactly one section outside code fences.
+const operatorRules = (file) => {
+  const text = read(file).replace(/\r\n/g, "\n").replace(/^```[\s\S]*?^```$/gm, "");
+  if ((text.match(/^## Operator rules$/gm) ?? []).length !== 1) return undefined;
+  return text.match(/^## Operator rules\n[\s\S]*?(?=^## |(?![\s\S]))/m)[0].trim();
+};
 const writers = ["worker", "deep-worker", "panel-1", "panel-2", "panel-3"].map((n) => join(agentDir, `${n}.agent.md`));
 const rules = operatorRules(writers[0]);
 for (const file of writers) {
