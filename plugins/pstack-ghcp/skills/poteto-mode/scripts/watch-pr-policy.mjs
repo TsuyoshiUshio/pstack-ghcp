@@ -46,12 +46,16 @@ export function changedFacts(before, after) {
   });
 }
 
+// The Code Review Gate waits on an owner's approval, a merge gate for the human,
+// so while it is pending or needs action it counts as neither pending nor failed CI.
 export function checkKind(node) {
+  const gateOr = (kind) => ((node.name ?? node.context) === "Code Review Gate" ? "gate" : kind);
   if (node.__typename === "StatusContext") {
-    if (["PENDING", "EXPECTED"].includes(node.state)) return "pending";
+    if (["PENDING", "EXPECTED"].includes(node.state)) return gateOr("pending");
     return node.state === "SUCCESS" ? "passed" : "failed";
   }
-  if (node.status !== "COMPLETED") return "pending";
+  if (node.status !== "COMPLETED") return gateOr("pending");
+  if (node.conclusion === "ACTION_REQUIRED") return gateOr("failed");
   return PASSING_RUN.has(node.conclusion) ? "passed" : "failed";
 }
 
@@ -76,7 +80,7 @@ export function ciState({ number, facts, rollup, confirmNoChecks, hadPreviousCi 
   if (failed.length) return { kind: "ci-failing", failed };
   const pending = named("pending");
   if (pending.length) return { kind: "ci-pending", pending };
-  if (facts.mergeStateStatus === "BLOCKED" && ["ERROR", "FAILURE"].includes(rollup.state))
+  if (facts.mergeStateStatus === "BLOCKED" && ["ERROR", "FAILURE"].includes(rollup.state) && !named("gate").length)
     return { kind: "ci-failing", failed: [], githubRejected: true };
   return { kind: "ci-clean" };
 }
@@ -151,10 +155,13 @@ export const queryBackoffSeconds = (interval, failures) =>
 const QUERY = `query($owner:String!,$repo:String!,$pr:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$pr){
 state mergedAt isDraft mergeable mergeStateStatus reviewDecision headRefOid headRefName baseRefName baseRef{target{oid}}
 history:commits(last:50){nodes{commit{oid statusCheckRollup{state}}}}
-reviewThreads(first:100){pageInfo{hasNextPage} nodes{isResolved}}
+reviewThreads(first:100){pageInfo{hasNextPage endCursor} nodes{isResolved}}
 commits(last:1){nodes{commit{oid statusCheckRollup{state contexts(first:100){pageInfo{hasNextPage} nodes{__typename
 ... on CheckRun{name status conclusion} ... on StatusContext{context state}}}}
 checkSuites(first:100){pageInfo{hasNextPage} nodes{status conclusion app{slug name} checkRuns(first:1){totalCount}}}}}}}}}`;
+
+const THREADS_QUERY = `query($owner:String!,$repo:String!,$pr:Int!,$after:String!){repository(owner:$owner,name:$repo){
+pullRequest(number:$pr){reviewThreads(first:100,after:$after){pageInfo{hasNextPage endCursor} nodes{isResolved}}}}}`;
 
 // A check suite can hold no check runs yet, so the rollup never shows it: an
 // Actions workflow that waits for maintainer approval, or an app still queued.
@@ -177,16 +184,31 @@ export function suiteChecks(suites, reported) {
 }
 
 // baseRefOid is the base branch's live tip; GitHub's own baseRefOid field can lag it.
-function readPr(gh, repo, number) {
+function graphql(gh, repo, number, query, extra = []) {
   const [owner, name] = repo.split("/");
   let response;
   try {
-    response = JSON.parse(gh(["api", "graphql", "-f", `query=${QUERY}`, "-f", `owner=${owner}`, "-f", `repo=${name}`, "-F", `pr=${number}`]));
+    response = JSON.parse(gh(["api", "graphql", "-f", `query=${query}`, "-f", `owner=${owner}`, "-f", `repo=${name}`, "-F", `pr=${number}`, ...extra]));
   } catch (error) {
     throw new QueryError("status-query", `gh could not read ${repo}#${number}: ${String(error.stderr ?? error.message).trim()}`, true);
   }
   const pr = response?.data?.repository?.pullRequest;
   if (!pr || response.errors) throw new QueryError("status-query", `GitHub returned no PR ${repo}#${number}`);
+  return pr;
+}
+
+function unresolvedThreads(gh, repo, number, page) {
+  let unresolved = 0;
+  for (let pages = 1; ; pages++) {
+    unresolved += page.nodes.filter((thread) => !thread.isResolved).length;
+    if (!page.pageInfo.hasNextPage) return unresolved;
+    if (pages >= 50) throw new QueryError("status-query", `#${number} has more than 5000 review threads`);
+    page = graphql(gh, repo, number, THREADS_QUERY, ["-f", `after=${page.pageInfo.endCursor}`]).reviewThreads;
+  }
+}
+
+function readPr(gh, repo, number) {
+  const pr = graphql(gh, repo, number, QUERY);
   const baseRefOid = pr.baseRef?.target?.oid ?? null;
   if (pr.state === "OPEN" && !baseRefOid) throw new QueryError("status-query", `#${number} base ${pr.baseRefName} has no readable tip`);
   return { ...pr, baseRefOid };
@@ -202,13 +224,13 @@ export function readSnapshot({ gh, repo, number, confirmNoChecks }) {
   const base = { repo, number, facts };
   if (facts.state === "MERGED" || facts.mergedAt) return { ...base, kind: "merged" };
   if (facts.state === "CLOSED") return { ...base, kind: "closed" };
-  if (pr.reviewThreads.pageInfo.hasNextPage) throw new QueryError("status-query", `#${number} has more than 100 review threads`);
   const commit = pr.commits.nodes[0]?.commit;
   if (commit && commit.oid !== facts.headRefOid)
     throw new QueryError("snapshot-changed", `#${number} checks are for ${commit.oid}, not head ${facts.headRefOid}`, true);
   const raw = commit?.statusCheckRollup ?? null;
   if (raw?.contexts.pageInfo.hasNextPage) throw new QueryError("status-query", `#${number} has more than 100 checks`);
   if (commit?.checkSuites.pageInfo.hasNextPage) throw new QueryError("status-query", `#${number} has more than 100 check suites`);
+  const threads = unresolvedThreads(gh, repo, number, pr.reviewThreads);
   const reported = (raw?.contexts.nodes ?? []).map((node) => ({ name: node.name ?? node.context, kind: checkKind(node) }));
   const checks = [...reported, ...suiteChecks(commit?.checkSuites.nodes ?? [], reported.length > 0)];
   const rollup = raw || checks.length ? { state: raw?.state ?? null, checks } : null;
@@ -218,7 +240,7 @@ export function readSnapshot({ gh, repo, number, confirmNoChecks }) {
   if (changed.length) throw new QueryError("snapshot-changed", `#${number} changed while it was read: ${changed.join(", ")}`, true);
   return {
     ...base, kind: "open", ci,
-    threads: pr.reviewThreads.nodes.filter((thread) => !thread.isResolved).length,
+    threads,
     reviewAutomationRunning: (rollup?.checks ?? []).some((check) =>
       check.kind === "pending" && AUTOMATION_TOKENS.some((token) => check.name.toLowerCase().includes(token))),
   };
@@ -258,13 +280,19 @@ export async function watch({ gh, options, now = () => Date.now() / 1000, sleep,
   const confirmNoChecks = noChecksConfirmer(now);
   const deadline = options.timeout > 0 && !options.statusOnly ? now() + options.timeout : Infinity;
   const bounded = (args) => gh(args, deadline - now());
-  const repo = options.repo ?? bounded(["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"]).trim();
   let sequence = 0, failures = 0, lastShown = null;
   const stamp = () => ({ schemaVersion: 1, sequence: ++sequence, observedAt: new Date(now() * 1000).toISOString() });
   const timeout = () => {
     emit({ ...stamp(), mode: "watch", verdict: "TIMEOUT" });
     return EXIT.timeout;
   };
+  let repo = options.repo;
+  try {
+    repo ??= bounded(["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"]).trim();
+  } catch (error) {
+    if (now() >= deadline) return timeout();
+    throw error;
+  }
   for (;;) {
     if (now() >= deadline) return timeout();
     let decision;

@@ -169,6 +169,35 @@ test("repository discovery runs inside the deadline", async () => {
   assert.ok(reads.calls[0].includes("owner=o") && reads.calls[0].includes("repo=r"));
 });
 
+test("a Code Review Gate waiting on an owner is a merge gate, not failing or pending CI", () => {
+  for (const gate of [
+    { __typename: "CheckRun", name: "Code Review Gate", status: "COMPLETED", conclusion: "ACTION_REQUIRED" },
+    { __typename: "StatusContext", context: "Code Review Gate", state: "PENDING" },
+  ]) {
+    const blocked = pr({ mergeStateStatus: "BLOCKED", rollupState: "FAILURE", checks: [pr().checks[0], gate] });
+    assert.deepEqual(decide([snapshot(fakeGh(blocked))]).blocker, { kind: "merge-gate", reason: "merge-blocked" });
+  }
+});
+
+test("review threads past the first page are counted, and resolved ones are not", () => {
+  const resolved = Array.from({ length: 100 }, () => ({ isResolved: true }));
+  const first = pr({ reviewThreads: { pageInfo: { hasNextPage: true, endCursor: "c1" }, nodes: resolved } });
+  const gh = fakeGh(first, pr({ reviewThreads: { pageInfo: { hasNextPage: false }, nodes: [{ isResolved: false }] } }), pr());
+  assert.deepEqual(decide([snapshot(gh)]).blocker, { kind: "review-threads", unresolved: 1 });
+  assert.ok(gh.calls[1].includes("after=c1"));
+});
+
+test("repository discovery that outlives the deadline reports a timeout", async () => {
+  let clock = 0;
+  const verdicts = [];
+  const code = await watch({
+    gh: () => { clock += 20; throw new Error("ETIMEDOUT"); },
+    options: { prs: [1], interval: 60, timeout: 10 }, now: () => clock, sleep: async () => {}, emit: (v) => verdicts.push(v),
+  });
+  assert.equal(code, EXIT.timeout);
+  assert.deepEqual(verdicts.map((v) => v.verdict), ["TIMEOUT"]);
+});
+
 test("an open PR whose base tip cannot be read is a status-query failure", () => {
   assert.throws(() => snapshot(fakeGh(pr({ baseRefOid: null }))), (error) => error.kind === "status-query");
 });
