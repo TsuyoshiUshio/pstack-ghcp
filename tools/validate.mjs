@@ -161,7 +161,11 @@ for (const [copy, original] of [
   }
 }
 
-for (const file of [...walk(at("plugins/pstack-ghcp")), ...walk(at("eval"))].filter((f) => f.endsWith(".md"))) {
+const docs = [
+  ...readdirSync(repo).map((name) => at(name)),
+  ...["plugins/pstack-ghcp", "eval", "docs", ".github"].flatMap((dir) => walk(at(dir))),
+];
+for (const file of docs.filter((f) => f.endsWith(".md"))) {
   for (const target of linkTargets(read(file))) {
     if (/^([a-z][a-z0-9+.-]*:|#|\/\/)/i.test(target)) continue;
     const path = decodeURIComponent(target.split(/[?#]/, 1)[0]);
