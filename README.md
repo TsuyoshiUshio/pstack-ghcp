@@ -63,7 +63,20 @@ Across six tasks, pstack-ghcp used 0.73x the input tokens and 0.77x the tool cal
 
 ![Input token ratios: 0.73x overall, 0.24x for review, 0.70x for planning, 0.89x for a bug fix, 1.02x for investigation, 1.59x for a refactor, and 3.00x for a feature](assets/eval-tokens.svg)
 
-Features and refactors used more input because Copilot loaded the full Feature and Refactoring playbooks. The runs used `architect` to plan the changes and recorded todos. The playbooks call for a delegated worker, but no worker ran in the refactor runs. The older setup picked a principle instead and skipped the playbooks. See the [evaluation report](eval/results/final-report.md) for the measurements and their limits.
+The tasks that cost more did more of the method. pstack-claude often skipped the method because Copilot could not see the right skill.
+
+| Task | Input vs pstack-claude | What pstack-ghcp did | What pstack-claude did |
+| --- | --- | --- | --- |
+| Review | 0.24x | `thermos` with its 2 review agents, 21 tool calls | up to 4 subagents, 84 tool calls |
+| Planning | 0.70x | `technical-writing`, `unslop`, 19 tool calls | 24 tool calls |
+| Bug fix | 0.89x | `tdd`, 10 tool calls | 2 principle files, 12 tool calls |
+| Investigation | 1.02x | `how` or `why`, 8 tool calls | 7 tool calls |
+| Refactor | 1.59x | `poteto-mode`, the Refactoring playbook, `architect`, `unslop`, todos | 1 principle file, no playbook |
+| Feature | 3.00x | `poteto-mode`, the Feature playbook, `architect`, `unslop`, todos, a worker in 2 of 3 runs | 1 principle file, no playbook |
+
+Copilot shows skills in a block of about 15 KB. pstack-claude had 68 skills, so 21 of them showed only a name, among them `tdd`, `unslop`, and `technical-writing`. pstack-ghcp has 43 skills with shorter descriptions, and Copilot shows a description for all of them. So Copilot can now find these skills and run them.
+
+See the [evaluation report](eval/results/final-report.md) for the measurements and their limits.
 
 ## Why a Copilot-only version
 
