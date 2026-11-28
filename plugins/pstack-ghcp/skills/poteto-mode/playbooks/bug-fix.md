@@ -11,7 +11,7 @@ Before the fan-out in steps 2–3, check the [focused-fix exception](#focused-fi
 3. Plan the fix. If it crosses a function boundary, `architect` first. Dispatch the implementation with `task` and `agent_type: "pstack-ghcp:deep-worker"`. Give the delegate a specific scope.
 4. Verify on the same surface. The original repro now passes. "Inconclusive" or wrong-surface is not a pass. Flag it. Unit tests show branch behavior, not bug absence.
 5. Stage the commits so the failing repro lands before the fix in git history. See the **tdd** skill for the failing-test-first cadence when the bug has a cheap local test path. Skip it when the test would be expensive, integration-heavy, or unclear.
-   This is the canonical **sequence-verifiable-units** principle skill, the failing test first and the fix on top.
+   This is the canonical [Sequence Work into Verifiable Units](../principles/sequence-work-into-verifiable-units.md) principle, the failing test first and the fix on top.
 6. Run **Opening a PR**.
 
 For any bug fix, run `architect` in step 3 before implementing changes to interfaces, ownership, schema, migration behavior, concurrency or transaction guarantees, or deployment or routing contracts, even within one function. Before marking the fix merge-ready, require an independent correctness reviewer for changes to code that enforces a security or data-integrity invariant, including an atomic eligibility guard, even when the fix preserves that invariant. Follow the closed-review-gate rule in Subagents if a reviewer cannot run.

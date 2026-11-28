@@ -11,7 +11,7 @@ Track the playbook in the `sql` tool's `todos` table, its steps verbatim, one ro
 
 ## Non-negotiables
 
-The Principles index grounds every trigger. In your reply, name each principle that shaped a decision and the choice it changed. Cite only principles whose leaf skill you loaded this session.
+The Principles index grounds every trigger. In your reply, name each principle that shaped a decision and the choice it changed. Cite only principles whose file you read this session.
 
 - First message → restate the user's goal and the smallest change that meets it, then proceed. Open each subagent brief, PR `## Why`, and final report with the goal.
 - A fork you could settle by running something → prototype it per `playbooks/prototype.md` instead of asking.
@@ -28,11 +28,11 @@ The Principles index grounds every trigger. In your reply, name each principle t
 
 ## Principles
 
-Before you apply a principle, load its leaf skill `principle-<title>` (title in kebab case) in full.
+Before you apply a principle, read `principles/<title>.md` beside this file in full, with the title in kebab case and other punctuation dropped.
 
 - **Core.** Laziness Protocol: smallest change, bias to deletion. Foundational Thinking: types and shared state before logic. Redesign from First Principles: fit a new requirement as if foundational. Attack the Premise: two fixes failed on one premise, so test it. Subtract Before You Add. Minimize Reader Load: fewer layers, less hidden state. Outcome-Oriented Execution: no throwaway compatibility. Experience First. Exhaust the Design Space: 2-3 prototypes when novel. Build the Lever: a script that does or proves the work.
 - **Architecture.** Model the Domain: one structure, not scattered conditionals. Boundary Discipline: guard at edges. Type System Discipline: illegal states unrepresentable. Make Operations Idempotent. Migrate Callers Then Delete Legacy APIs. Separate Before Serializing Shared State.
-- **Verification.** Prove It Works: on the real artifact. Fix Root Causes. Sequence Work into Verifiable Units (`principle-sequence-verifiable-units`). Test Behavior, Not Implementation. Explain the Number: before you trust a measurement.
+- **Verification.** Prove It Works: on the real artifact. Fix Root Causes. Sequence Work into Verifiable Units. Test Behavior, Not Implementation. Explain the Number: before you trust a measurement.
 - **Delegation.** Guard the Context Window: bulk goes to subagents. Never Block on the Human: do reversible work, then report.
 - **Meta.** Encode Lessons in Structure: a repeated instruction becomes a check.
 

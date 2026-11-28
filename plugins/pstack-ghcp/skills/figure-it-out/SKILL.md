@@ -15,26 +15,26 @@ Use `sql` to open a todolist in `todos`. Its first entry is to load `poteto-mode
 
 Ground first, then commit. Don't start the run until you can state:
 
-- The definition of done as a falsifiable predicate (the `principle-prove-it-works` skill).
+- The definition of done as a falsifiable predicate (the [Prove It Works](../poteto-mode/principles/prove-it-works.md) principle).
 - Scope, quantified: rough units and effort, plus the blockers grounding surfaced.
 - The rigor level, biased high. One-way doors and high blast radius get more. Reversible low-stakes steps get less. Rigor is gates and artifacts, not "try harder".
 
-Present the framing and tradeoffs before committing to a long run. Reversible work proceeds (the `principle-never-block-on-the-human` skill), but a multi-hour run earns one checkpoint.
+Present the framing and tradeoffs before committing to a long run. Reversible work proceeds (the [Never Block on the Human](../poteto-mode/principles/never-block-on-the-human.md) principle), but a multi-hour run earns one checkpoint.
 
 ## Phase B: Design the workflow
 
-Decompose into atomic, independently-landable units. Sequence riskiest-unknown-first. Scaffold and verification come before features (the `principle-foundational-thinking` skill).
+Decompose into atomic, independently-landable units. Sequence riskiest-unknown-first. Scaffold and verification come before features (the [Foundational Thinking](../poteto-mode/principles/foundational-thinking.md) principle).
 
 - Build the verification harness before the work, with the baseline captured from the pre-change state, so the check reads as "old value vs new value".
-- For one-way-door design decisions, run the **architect** skill (it runs **arena**). Skip it for mechanical work whose shape is already concrete. A second arena over a settled design is over-engineering (the `principle-laziness-protocol` skill).
-- Decide what fans out. Parallelize only across seams, and give each writing worker its own worktree (the `principle-separate-before-serializing-shared-state` skill). Run `git worktree add <absolute-path> -b <branch> <base>` in the shell for each writer and include the absolute path in its prompt. Don't over-fan.
+- For one-way-door design decisions, run the **architect** skill (it runs **arena**). Skip it for mechanical work whose shape is already concrete. A second arena over a settled design is over-engineering (the [Laziness Protocol](../poteto-mode/principles/laziness-protocol.md) principle).
+- Decide what fans out. Parallelize only across seams, and give each writing worker its own worktree (the [Separate Before Serializing Shared State](../poteto-mode/principles/separate-before-serializing-shared-state.md) principle). Run `git worktree add <absolute-path> -b <branch> <base>` in the shell for each writer and include the absolute path in its prompt. Don't over-fan.
 - Write the designed phase list down. That list is what the human reviews.
 
 Then execute the design. Use `sql` to add its steps to the todolist as concrete items between the Phase C and Phase D entries. Run each under the Phase C loop discipline, and weave the Phase D log through them, a row as each step lands, rather than saving the whole trail for the end.
 
 ## Phase C: Run the loop
 
-Each unit is an experiment. State the hypothesis, make the smallest change, measure against the predicate on the real artifact, keep it if it advanced, revert it if it didn't. Apply the `principle-sequence-verifiable-units` skill, verifying each unit before starting the next instead of batching checks at the end.
+Each unit is an experiment. State the hypothesis, make the smallest change, measure against the predicate on the real artifact, keep it if it advanced, revert it if it didn't. Apply the [Sequence Work into Verifiable Units](../poteto-mode/principles/sequence-work-into-verifiable-units.md) principle, verifying each unit before starting the next instead of batching checks at the end.
 
 - Verify by inspecting the artifact, never a self-report. When something passes too easily, suspect the observation method before the system.
 - Pair delegated work with a judge. If a worker games the gate, reset and harden the contract. If the gate itself is wrong, fix the gate in its own change rather than routing around it.
@@ -46,6 +46,6 @@ Log the run via the **show-me-your-work** skill. figure-it-out's work is usually
 
 ## Phase E: Verify and hand back
 
-Check the whole against the Phase A predicate on the real product, not just the harness. Encode any recurring correction as a gate, a lint rule, a check, or a script (the `principle-encode-lessons-in-structure` skill).
+Check the whole against the Phase A predicate on the real product, not just the harness. Encode any recurring correction as a gate, a lint rule, a check, or a script (the [Encode Lessons in Structure](../poteto-mode/principles/encode-lessons-in-structure.md) principle).
 
 **Reply:** the playbook you designed, the rigor level and why, the decision-trail path, what's verified against the predicate, and what's still open.

@@ -14,7 +14,7 @@ Every candidate gets the same prompt, so the prompt is the contract.
 1. State the artifact each candidate is producing.
 2. Derive the rubric, 3-6 concrete gradeable criteria for what success looks like on *this* task. It is the picker's tool in Phase D. Candidates only see the task.
 3. Assign the panel agents in [Agents](#agents) as runners, one candidate each. The panel agents default to distinct model families. Spawn more for multiple design directions by reusing a panel agent, and repeat one panel agent when the work is generation-bound, not judgment-sensitive.
-4. Give each candidate its own output location, per the **separate-before-serializing-shared-state** principle skill. A `task` subagent starts in the parent's directory and branch. For each runner that writes, run `git worktree add <absolute-path> -b <branch> <base>` in the shell. Uncommitted changes do not follow the runner into its worktree.
+4. Give each candidate its own output location, per the [Separate Before Serializing Shared State](../poteto-mode/principles/separate-before-serializing-shared-state.md) principle. A `task` subagent starts in the parent's directory and branch. For each runner that writes, run `git worktree add <absolute-path> -b <branch> <base>` in the shell. Uncommitted changes do not follow the runner into its worktree.
 
 ## Phase B: Fan out
 
@@ -38,13 +38,13 @@ Pick the base a future maintainer can extend most easily without breaking invari
 
 ## Phase E: Graft
 
-Walk each losing candidate once more for what is worth porting into the base, usually one or two things per candidate, not most of it. Fold each graft in by hand, per the **redesign-from-first-principles** principle skill, so the result stays coherent under one mental model. Don't paste mechanically.
+Walk each losing candidate once more for what is worth porting into the base, usually one or two things per candidate, not most of it. Fold each graft in by hand, per the [Redesign from First Principles](../poteto-mode/principles/redesign-from-first-principles.md) principle, so the result stays coherent under one mental model. Don't paste mechanically.
 
 If the candidates converge on one shape, that is strong agreement. Note it and ship the consensus shape. No graft is needed. If they wildly diverge, Phase A was under-specified. Reframe and re-run rather than averaging the divergence.
 
 ## Phase F: Verify
 
-Verify the synthesized artifact like any other output, per the **prove-it-works** principle skill. If verification finds a problem the arena missed, either Phase A was wrong (re-frame and re-run) or a candidate caught it and you missed the graft (go back to Phase E). Don't paper over it.
+Verify the synthesized artifact like any other output, per the [Prove It Works](../poteto-mode/principles/prove-it-works.md) principle. If verification finds a problem the arena missed, either Phase A was wrong (re-frame and re-run) or a candidate caught it and you missed the graft (go back to Phase E). Don't paper over it.
 
 ## Outputs
 
