@@ -15,5 +15,6 @@ describe("model directive check", () => {
     "Do not set `model`.",
     "Never pass `model` on a task call.",
     "Pass `agent_type` and omit `model`.",
+    "Do not explicitly pass `model` to the task tool.",
   ])("accepts %p", (text) => expect(tellsToPassModel(text)).toBe(false));
 });
