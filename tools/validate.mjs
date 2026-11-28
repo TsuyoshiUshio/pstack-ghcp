@@ -98,13 +98,13 @@ for (const entry of entries) {
 
 // Role agents set their model in frontmatter, and a per-call `model` would
 // override the user's `/subagents` choice. The model sheet is gone.
-const STALE = [
-  [/setup-pstack|pstack-models\.md|models\.json/, "names the removed model sheet"],
-  [/[Ss]et `model`|pass(?:es)? [^.\n]*as (?:the )?`?(?:task`(?:'s| tool's) )?`model`|`model` comes from/, "tells the agent to pass `model`"],
-];
+const passesModel = (sentence) =>
+  /\b(?:set|pass)(?:es)?\b.*`model`|`model` comes from/i.test(sentence) &&
+  !/\b(?:never|not|no|don't|without)\b/i.test(sentence);
 for (const file of walk(at("plugins/pstack-ghcp")).filter((f) => f.endsWith(".md"))) {
   const text = read(file);
-  for (const [pattern, what] of STALE) if (pattern.test(text)) fail(`${show(file)}: ${what}`);
+  if (/setup-pstack|pstack-models\.md|models\.json/.test(text)) fail(`${show(file)}: names the removed model sheet`);
+  if (text.split(/(?<=[.!?])\s+|\n/).some(passesModel)) fail(`${show(file)}: tells the agent to pass \`model\``);
 }
 
 const licenses = at("plugins/pstack-ghcp/skills/poteto-mode/references/licenses");
