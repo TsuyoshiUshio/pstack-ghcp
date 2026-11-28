@@ -1,15 +1,22 @@
 {
-  "name": "pstack",
-  "displayName": "pstack (GitHub Copilot port)",
+  "name": "pstack-ghcp",
+  "displayName": "pstack-ghcp",
   "version": "0.9.159",
-  "description": "If you want to go fast, go deep first. pstack helps you write less, but higher quality code. rigorous agent workflows you can parallelize with confidence. Ported from cursor/plugins/pstack to GitHub Copilot CLI and app. Original pstack by Lauren Tan (poteto).",
+  "description": "If you want to go fast, go deep first. pstack helps you write less, but higher quality code. rigorous agent workflows you can parallelize with confidence. pstack for GitHub Copilot CLI and app. Original pstack by Lauren Tan (poteto), Claude Code port by Michael Denyer.",
   "author": {
-    "name": "Michael Denyer",
-    "url": "https://github.com/michael-denyer"
+    "name": "Tsuyoshi Ushio",
+    "url": "https://github.com/TsuyoshiUshio"
   },
-  "homepage": "https://github.com/michael-denyer/pstack-claude",
-  "repository": "https://github.com/michael-denyer/pstack-claude",
+  "homepage": "https://github.com/TsuyoshiUshio/pstack-ghcp",
+  "repository": "https://github.com/TsuyoshiUshio/pstack-ghcp",
   "license": "MIT",
-  "keywords": ["pstack", "poteto-mode", "workflow", "skills", "subagents", "github-copilot"],
+  "keywords": [
+    "pstack",
+    "poteto-mode",
+    "workflow",
+    "skills",
+    "subagents",
+    "github-copilot"
+  ],
   "hooks": "hooks/copilot-hooks.json"
 }

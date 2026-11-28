@@ -1,4 +1,5 @@
 {
   "A": { "label": "pstack-claude (trunk) via marketplace", "marketplace": "TsuyoshiUshio/pstack-ghcp", "plugin": "pstack@pstack-claude" },
+  "B": { "label": "pstack-ghcp (this checkout)", "pluginDir": "plugins/pstack-ghcp" },
   "C": { "label": "no plugin (control)" }
 }

@@ -9,13 +9,13 @@ use `./eval/run.ps1` in PowerShell or `./eval/run.sh` in a POSIX shell.
 1. Preview the commands without calling Copilot:
 
    ```sh
-   node eval/run.mjs run --tasks all --variants A,C --reps 1 --dry-run
+   node eval/run.mjs run --tasks all --variants B,C --reps 1 --dry-run
    ```
 
 2. Run the paid batch when you are ready:
 
    ```sh
-   node eval/run.mjs run --tasks all --variants A,C --reps 3 --jobs 3
+   node eval/run.mjs run --tasks all --variants B,C --reps 3 --jobs 3
    ```
 
 3. Print Markdown for one or more run directories:
@@ -31,9 +31,10 @@ tasks and variants, three repetitions, three workers, `gpt-6.2-sol`, `medium`
 effort, and a 30-minute timeout. Change them with `--reps`, `--jobs`, `--model`,
 `--effort`, and `--timeout-min`. Leave `SANDBOX_PR_URL` unset to skip T8.
 
-Variant A installs pstack from the marketplace. Variant C installs nothing.
-Each uses its own `COPILOT_HOME` under `~/.copilot-variants`. A later variant
-can set `pluginDir` in `variants.json` to a repository-relative plugin directory.
+Variant A installs `pstack@pstack-claude` from the marketplace. It records the
+baseline and works only while the marketplace still has that plugin. Variant B
+loads `plugins/pstack-ghcp` from this checkout with `--plugin-dir`. Variant C
+installs nothing. Each uses its own `COPILOT_HOME` under `~/.copilot-variants`.
 On Windows the runner resolves the Node loader behind `copilot.cmd`. Set
 `COPILOT_BIN` to use another executable or JavaScript loader.
 
