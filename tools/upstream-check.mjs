@@ -16,9 +16,11 @@ export const PLUGIN = "plugins/pstack-ghcp";
 const MAX_ROWS = 150;
 
 // Each rule matches a path relative to the upstream source directory. The
-// first match wins. A rule with `local` names the counterpart in this repo; a
-// rule without it marks the file as Cursor-only or replaced here.
+// first match wins. A rule with `local` names the counterpart in this repo, a
+// rule with `manual` marks a file to port by hand, and any other rule marks the
+// file as Cursor-only or replaced here.
 export const RULES = [
+  { match: /^docs\//, manual: true, note: "this fork writes its root docs/ by hand" },
   { match: /^\.cursor-plugin\//, note: "Cursor marketplace manifest" },
   { match: /^plugin\.json$/, note: "Cursor plugin manifest; ours is .github/plugin/plugin.json" },
   { match: /^automations\//, note: "Cursor automations" },
@@ -39,12 +41,12 @@ export const RULES = [
 ];
 
 // kind is "mapped" when the local counterpart exists, "new" when it does not,
-// and "cursor-only" when a rule names no counterpart.
+// "manual" when a person decides where it goes, and "cursor-only" otherwise.
 export const classify = (path, exists) => {
   for (const rule of RULES) {
     const m = path.match(rule.match);
     if (!m) continue;
-    if (!rule.local) return { kind: "cursor-only", local: null, note: rule.note };
+    if (!rule.local) return { kind: rule.manual ? "manual" : "cursor-only", local: null, note: rule.note };
     const local = rule.local(m);
     return { kind: exists(local) ? "mapped" : "new", local };
   }
@@ -89,6 +91,10 @@ export const render = ({ source, from, to, commits, files }) => {
     "",
     ...table(kinds("new"), "| Status | Upstream | Would go to |", (f) => `| ${f.status} | \`${f.upstream}\` | \`${f.local}\` |`),
     "",
+    `## Port by hand (${kinds("manual").length})`,
+    "",
+    ...table(kinds("manual"), "| Status | Upstream | Why |", (f) => `| ${f.status} | \`${f.upstream}\` | ${cell(f.note)} |`),
+    "",
     `## Likely Cursor-only (${kinds("cursor-only").length})`,
     "",
     ...table(kinds("cursor-only"), "| Status | Upstream | Why |", (f) => `| ${f.status} | \`${f.upstream}\` | ${cell(f.note)} |`),
@@ -109,7 +115,7 @@ const scan = (source, repoRoot) => {
   const from = source.reviewed;
   const to = git("rev-parse", "origin/HEAD");
   const lines = (out) => (out ? out.split("\n") : []);
-  const commits = lines(git("log", "--format=%H%x09%s", `${from}..${to}`, "--", source.path)).map((line) => {
+  const commits = lines(git("log", "--reverse", "--format=%H%x09%s", `${from}..${to}`, "--", source.path)).map((line) => {
     const [sha, ...rest] = line.split("\t");
     return { sha, title: rest.join("\t") };
   });
@@ -144,8 +150,7 @@ const main = () => {
       continue;
     }
     const existing = openIssues().find((issue) => parseMarker(issue.body)?.name === source.name);
-    const range = existing && parseMarker(existing.body);
-    if (range && range.from === result.from && range.to === result.to) {
+    if (existing?.body.trim() === body.trim()) {
       console.log(`${source.name}: #${existing.number} is up to date`);
       continue;
     }

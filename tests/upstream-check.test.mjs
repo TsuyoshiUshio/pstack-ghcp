@@ -23,6 +23,10 @@ describe("classify", () => {
     "%p is Cursor-only",
     (path) => expect(classify(path, () => true).kind).toBe("cursor-only"),
   );
+
+  test("upstream docs/ is ported by hand, not mapped into the plugin", () => {
+    expect(classify("docs/statechart.md", () => true)).toMatchObject({ kind: "manual", local: null });
+  });
 });
 
 describe("marker", () => {
