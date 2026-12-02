@@ -11,7 +11,7 @@ Thank you for your help. pstack-ghcp is a GitHub Copilot plugin. It is a fork of
 - **Model defaults** are in the `model` and `reasoningEffort` frontmatter of the role agents in `plugins/pstack-ghcp/agents/*.agent.md`. Do not put a model in a skill, and do not tell the agent to give a `model` to the `task` tool.
 - **Scripts** are Node `.mjs` files with no dependencies, such as `poteto-mode/scripts/watch-pr-policy.mjs`. The `statechart` skill is the exception: it has TypeScript sources and its own `package.json`.
 
-A change from upstream pstack or from pstack-claude comes in as a usual pull request. Make it Copilot-only before you merge it.
+A change from upstream pstack or from pstack-claude comes in as a usual pull request. Make it Copilot-only before you merge it. For upstream pstack, run `/upstream-port <issue>` on the open `upstream-sync` issue. It follows [.github/skills/upstream-port/references/translation.md](.github/skills/upstream-port/references/translation.md).
 
 ## Before you open a PR
 
