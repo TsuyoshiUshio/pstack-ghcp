@@ -2,6 +2,11 @@
 
 This file is the release changelog, with one `## <version> - <title>` entry for each release, newest first. The history before the fork, up to 0.9.159, is in the [pstack-claude changelog](https://github.com/michael-denyer/pstack-claude/blob/b15f9d8cc5400f12a9cd1d7756894eccff7532f9/CHANGES.md).
 
+## 0.10.1 - Lean 4 proof charts
+
+- [`4d5593e`](https://github.com/cursor/plugins/commit/4d5593ed7f5d978ab643800443aad3d8c131d289) adds Lean 4 lemma and proof charts to `/pstack-ghcp:statechart`. The report flags proof gaps, failing steps, open goals, native computation, and custom axioms.
+- [`eb55343`](https://github.com/cursor/plugins/commit/eb55343ae3a4756eb49fee9367d1e870992414b4) shortens the statechart instructions and groups them by TLA+ and Lean 4 workflow.
+
 ## 0.10.0 - pstack-ghcp, a GitHub Copilot-only fork of pstack-claude
 
 This release is a breaking change. pstack-ghcp supports only the GitHub Copilot CLI and the Copilot app. It has a new plugin ID, a new skill prefix, and no setup step. To move from pstack-claude, see [Migrating from pstack-claude](README.md#migrating-from-pstack-claude).
