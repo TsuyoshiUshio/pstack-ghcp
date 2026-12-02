@@ -144,7 +144,8 @@ const main = () => {
       continue;
     }
     const existing = openIssues().find((issue) => parseMarker(issue.body)?.name === source.name);
-    if (existing && parseMarker(existing.body).to === result.to) {
+    const range = existing && parseMarker(existing.body);
+    if (range && range.from === result.from && range.to === result.to) {
       console.log(`${source.name}: #${existing.number} is up to date`);
       continue;
     }

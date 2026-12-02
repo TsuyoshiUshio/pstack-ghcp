@@ -14,7 +14,7 @@ Run `gh issue view <N> --json number,state,author,labels,body`. Stop, and say wh
 - The issue is open, has the label `upstream-sync`, and its author login is `app/github-actions`.
 - The first line of the body is `<!-- upstream-sync source=<name> from=<sha> to=<sha> -->`.
 - `from` equals `reviewed` for `<name>` in `upstream.json`. If it does not, the issue is stale. Run the workflow again with `gh workflow run upstream-check.yml` and stop.
-- No open PR already says `Closes #<N>`. Check with `gh pr list --search "#<N> in:body" --state open`.
+- No open PR already closes the issue. `gh issue view <N> --json closedByPullRequestsReferences` must return an empty list.
 
 The body lists the commits and groups each changed file as a local counterpart, a new file, or likely Cursor-only.
 
