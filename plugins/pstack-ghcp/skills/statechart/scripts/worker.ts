@@ -4,20 +4,33 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { inspect } from "node:util";
 import { checkView } from "./frontends/view.ts";
+import { checkLeanView } from "./lean/frontends/view.ts";
+import { compileLean } from "./lean/pipeline.ts";
+import { extractFacts } from "./lean/run.ts";
 import { compile } from "./pipeline.ts";
 import { check, messageOf } from "./run.ts";
 
-const [stage, specFile, configFile, viewFile] = process.argv.slice(2);
+const [mode, stage, ...rest] = process.argv.slice(2);
 
 try {
-  const view = checkView(
-    viewFile ? await import(pathToFileURL(path.resolve(viewFile)).href) : {},
-    inspect,
-  );
-  const { files, exit } = compile(await check(specFile, configFile), view);
   const draft = path.join(stage, "draft");
+  const [file, subject, ...flags] = rest;
+  const viewFile = mode === "lean" ? flags[1] : flags[0];
+  const viewModule = viewFile ? await import(pathToFileURL(path.resolve(viewFile)).href) : {};
+
+  const compileProof = async () => {
+    const view = checkLeanView(viewModule, inspect);
+    const facts = await extractFacts({ file, theorem: subject });
+    return compileLean(facts, { view, tactics: flags[0] === "1" });
+  };
+  const compileModel = async () => {
+    const view = checkView(viewModule, inspect);
+    return compile(await check(file, subject), view);
+  };
+  const { files, exit } = await (mode === "lean" ? compileProof() : compileModel());
   fs.mkdirSync(draft);
-  for (const [name, parts] of files) {
+  for (const [name, content] of files) {
+    const parts = typeof content === "string" ? [content] : content;
     const fd = fs.openSync(path.join(draft, name), "wx");
     try {
       for (const part of parts)
@@ -27,6 +40,7 @@ try {
       fs.closeSync(fd);
     }
   }
+
   fs.renameSync(draft, path.join(stage, "done"));
   process.exit(exit);
 } catch (error) {

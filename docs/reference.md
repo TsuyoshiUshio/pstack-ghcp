@@ -42,7 +42,7 @@ Find the instructions of each skill in the [skills tree](../plugins/pstack-ghcp/
 | `/maintain-verification-skill` | re-sync a drifted verification skill and its feature map |
 | `/create-formal-verification-skill` | generate a project-local skill that formally verifies one high-risk property |
 | `/maintain-formal-verification-skill` | re-sync a formal verification after the code it covers changed |
-| `/statechart` | check a TLA+ model and draw it as a Mermaid statechart, with the shortest path to each state that breaks a rule |
+| `/statechart` | chart a TLA+ model or a Lean 4 proof and report broken TLA+ rules or Lean 4 audit findings |
 | `/deslop` | deslop a diff before commit |
 | `/babysit` | monitor an open PR, fix CI/comments, keep it merge-ready |
 | `/thermo-nuclear-review` | audit a branch's changes for bugs, breakage, security issues, devex regressions, and feature-gate leaks |
@@ -100,7 +100,7 @@ A test checks the cases that someone wrote. Formal verification checks every cas
 | Skill | What it does | What you get |
 | --- | --- | --- |
 | `create-formal-verification-skill` | Finds the riskiest promise in the code, verifies one property of it, and shows the property fail on a broken variant. | A project skill at `.github/skills/<area>/SKILL.md` with one run command, the bounds, the covered files, and the sync commit. |
-| `statechart` | Checks a TLA+ model with the TLC model checker and draws it as a Mermaid statechart. | `report.md` with the shortest path to each broken rule, and `tlc.out`. Also `chart.mmd` when the model has 500 states or fewer, or when a rule breaks. |
+| `statechart` | Checks a TLA+ model with TLC or audits a Lean 4 theorem. | For TLA+, `report.md`, `tlc.out`, and `chart.mmd` when the model has 500 states or fewer or a rule breaks. For Lean 4, `report.md`, `facts.json`, `lemmas.mmd`, and `proof.mmd` when the theorem has tactic steps. |
 | `maintain-formal-verification-skill` | Brings a verification back in line after the covered code changed. | One outcome for each check: in sync, updated, bug, or blocked. |
 
 The agent picks the tool for the question:
@@ -183,6 +183,12 @@ The shortest path has 4 steps:
 ```
 
 `statechart` exits with 0 when every rule holds, 1 when a rule breaks, and 2 on an error. When the agent writes a view module, the report and the chart use the reader's words. `state()` names each state, for example "A has read". `step()` names each step, for example "worker A reads the total". These words replace the variable values and the TLA+ action names.
+
+### Audit a Lean 4 proof with `statechart`
+
+Give `/pstack-ghcp:statechart` the path to a `.lean` file and the theorem name. Use Lean `v4.34.1`. On Windows, put `lean` and `lake` on `PATH` or set `LEAN_SYSROOT` to the toolchain directory. On macOS and Linux, the command can also install the pinned release with mise.
+
+The report lists unproven gaps, failing steps, open goals, native computation, and custom axioms. The Mermaid charts show lemma dependencies and tactic steps. An audit finding exits 1. See the [statechart skill](../plugins/pstack-ghcp/skills/statechart/SKILL.md#lean-4-proofs) for CLI arguments and the full exit-code rules.
 
 After a change to the covered code, run the maintenance skill:
 

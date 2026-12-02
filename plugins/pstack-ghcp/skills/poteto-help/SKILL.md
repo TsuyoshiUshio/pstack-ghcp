@@ -42,6 +42,8 @@ Start with poteto-mode unless the user wants a specific method. Read the neighbo
 
 If the project has no app driver, suggest `create-verification-skill` when the user asks for proof. For properties tests rarely reach, suggest `create-formal-verification-skill`, or `maintain-formal-verification-skill` if the covered code changed since the last recorded sync.
 
+Suggest [`/pstack-ghcp:statechart`](../statechart/SKILL.md) to chart a TLA+ model or a Lean 4 proof in Mermaid. The report gives the shortest paths to broken TLA+ rules or unproven Lean 4 gaps.
+
 The [playbooks and principles](../poteto-mode/SKILL.md#playbooks) are not slash commands. Say “babysit this PR” to reach merge-ready, “land the stack” to ship, or “take over this branch” to pick up a session. Read the merge rules before recommending unattended work. Copilot Plan mode works alongside pstack. Ask poteto-mode for a plan without implementation, or name a principle such as “prove it works” to steer the run.
 
 ## Fix or adapt a run

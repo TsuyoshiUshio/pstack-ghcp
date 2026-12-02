@@ -9,6 +9,7 @@ Tell `poteto-mode` your goal and it invokes the workflow that fits: reproduce an
 - Skills: Markdown instructions the agent reads. Public ones appear as `/pstack-ghcp:<name>` slash commands.
 - Role agents (`pstack-ghcp:worker`, `deep-worker`, `judge`, `panel-1` to `panel-3`, `comment-sicko`, and the two thermo-nuclear reviewers). Each sets its default model in its frontmatter. Change it with `/subagents`.
 - Local scripts for watching and shipping pull requests, orchestrating multi-phase plans, and auditing worktrees.
+- [`/pstack-ghcp:statechart`](skills/statechart/SKILL.md) draws Mermaid charts from TLA+ models and Lean 4 proofs. It reports the shortest paths to broken TLA+ rules and flags gaps and assumptions in Lean 4 proofs.
 
 ## Data handling
 
