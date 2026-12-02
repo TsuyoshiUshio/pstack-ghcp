@@ -1,0 +1,99 @@
+---
+name: upstream-port
+description: "Port the upstream pstack commits named in an upstream-sync issue to this repository, rewrite them for GitHub Copilot, run the checks, and open a PR that closes the issue. Use for /upstream-port <issue>, 'port the upstream changes', or an open issue with the label upstream-sync."
+---
+
+# Upstream port
+
+The input is an issue that `.github/workflows/upstream-check.yml` filed. The output is one PR that ports what fits, skips what does not with a reason, moves `reviewed` in `upstream.json` to the issue's `to` commit, and closes the issue. Track the steps in the `sql` `todos` table.
+
+## 1. Read the issue
+
+Run `gh issue view <N> --json number,state,author,labels,body`. Stop, and say which check failed, unless all of these hold:
+
+- The issue is open, has the label `upstream-sync`, and its author login is `app/github-actions`.
+- The first line of the body is `<!-- upstream-sync source=<name> from=<sha> to=<sha> -->`.
+- `from` equals `reviewed` for `<name>` in `upstream.json`. If it does not, the issue is stale. Run the workflow again with `gh workflow run upstream-check.yml` and stop.
+- No open PR already says `Closes #<N>`. Check with `gh pr list --search "#<N> in:body" --state open`.
+
+The body lists the commits and groups each changed file as a local counterpart, a new file, or likely Cursor-only.
+
+## 2. Branch
+
+If the current branch is `main`, run `git switch -c upstream/<name>-<first 7 of to> origin/main`. Otherwise work on the current branch. Start from a clean tree at `origin/main`.
+
+## 3. Read upstream
+
+Clone once with `git clone --filter=blob:none --no-checkout https://github.com/<repo>.git <temp>/upstream-<repo with / as ->`, or `git fetch` an existing clone. Then read the range oldest first:
+
+```shell
+git -C <clone> log --reverse --format='%H %s' <from>..<to> -- <path>
+git -C <clone> show <sha> -- <path>
+```
+
+Read each commit's message and diff in full before you decide on it.
+
+## 4. Decide each commit
+
+Give each commit one decision and a reason of one sentence:
+
+- **Adopt.** The change fits Copilot as it is, apart from the translation rules.
+- **Adapt.** The change fits after a rewrite that goes past the translation rules. Say what you rewrote.
+- **Skip.** The change is Cursor-only, depends on something this fork removed, or contradicts `CONTRIBUTING.md`. Name which.
+
+A commit may be part adopt and part skip. Then decide per file. A skip still counts as reviewed, so `reviewed` moves past it.
+
+## 5. Port
+
+Read [references/translation.md](references/translation.md) first.
+
+- **A file with a local counterpart.** Merge the upstream change into the local file, so the local edits survive:
+
+  ```shell
+  git -C <clone> show <from>:<path>/<file> > <temp>/base
+  git -C <clone> show <to>:<path>/<file> > <temp>/theirs
+  git merge-file <local file> <temp>/base <temp>/theirs
+  ```
+
+  Resolve each conflict by hand. Keep the local wording where the local file rewrote upstream text, and take the upstream change where it adds or fixes something.
+- **A new file.** Copy it from `<to>` to the local path that the issue names, then apply the translation rules.
+- **A deleted file.** Delete the local counterpart and every link to it.
+
+Then scan the files you changed for Cursor text, and fix every hit that is not a quote of upstream:
+
+```shell
+git grep -n -E 'disable-model-invocation|~/\.cursor|\.cursor/|subagent_type|run_in_background|AskQuestion|TodoWrite|pstack-models|setup-pstack|cloud_base_branch' -- <changed files>
+```
+
+## 6. Check
+
+Run the checks from `CONTRIBUTING.md`:
+
+```shell
+node tools/validate.mjs
+bun test tests/
+node --test tests/watch-pr-policy.test.mjs
+```
+
+If the port touched `plugins/pstack-ghcp/skills/statechart/scripts/`, also run its tests as `CONTRIBUTING.md` says. They need `TLA2TOOLS` and `JAVA`. If either is missing, run the tests that do not need TLC, and say in the PR which tests CI must cover. On Windows, compare `bun test tests/` failures with a run on `origin/main`. Report only the failures that the port adds.
+
+Fix each failure the port causes. Do not change a test to make it pass unless the upstream commit changed that test.
+
+## 7. Record
+
+- Set `reviewed` for `<name>` in `upstream.json` to `to`.
+- If any commit was adopted or adapted, bump the patch number in `VERSION`, `package.json`, `plugins/pstack-ghcp/.github/plugin/plugin.json`, and `.github/plugin/marketplace.json`. Add a `CHANGES.md` entry with one bullet per user-visible change. Each bullet names the upstream commit.
+- If every commit was skipped, change only `upstream.json`.
+
+Load `deslop` and run it on the diff. Commit without a signature. A squash merge on GitHub signs the commit on `main`.
+
+## 8. Open the PR
+
+Push the branch and open the PR with the repository template in `.github/pull_request_template.md`. Write it with the `technical-writing` and `unslop` skills.
+
+- Title: `Port upstream pstack <first 7 of from>..<first 7 of to>`.
+- Under `## What and why`, put a table with one row per upstream commit: commit link, title, decision, and reason.
+- Under `## Linked issue`, write `Closes #<N>`.
+- Under `## Test run`, paste each command and its pass and fail counts.
+
+Hand back the PR URL, the decision table, and every check you could not run.
