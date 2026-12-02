@@ -5,6 +5,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tellsToPassModel } from "./model-directive.mjs";
+import { entry } from "./release.mjs";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const problems = [];
@@ -49,6 +50,7 @@ function linkTargets(text) {
 }
 
 const VERSION = read(at("VERSION")).trim();
+if (!entry(read(at("CHANGES.md")), VERSION)) fail(`CHANGES.md has no "## ${VERSION} - <title>" entry for VERSION`);
 const marketplace = json(at(".github/plugin/marketplace.json"));
 const rootPackage = json(at("package.json"));
 if (rootPackage.version !== VERSION) fail(`package.json version ${rootPackage.version} is not VERSION ${VERSION}`);

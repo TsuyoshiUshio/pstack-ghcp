@@ -74,7 +74,9 @@ So a PR that changes plugin behavior changes the version, or a release PR that c
 2. Put the same version in `package.json`, `.github/plugin/marketplace.json`, and `plugins/pstack-ghcp/.github/plugin/plugin.json`.
 3. Add a `## <version> - <title>` entry at the top of `CHANGES.md` that tells what changed and why.
 
-`tools/validate.mjs` fails when the four versions are not the same.
+`tools/validate.mjs` fails when the four versions are not the same, or when `CHANGES.md` has no entry for `VERSION`.
+
+When main reaches a version with no release, `.github/workflows/release.yml` tags the merge commit `v<version>` and publishes a GitHub release. The release notes are the version's `CHANGES.md` entry and a link to the diff from the previous release. A merge that keeps the version makes no release.
 
 ## Commit and PR style
 
