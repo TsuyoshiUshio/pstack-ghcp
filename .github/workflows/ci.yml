@@ -169,6 +169,10 @@ jobs:
           test "$status" -eq 1
           diff --strip-trailing-cr "$corpus/report.md" "$OUT/report.md"
           diff --strip-trailing-cr "$corpus/chart.mmd" "$OUT/chart.mmd"
+      # The Lean CLI replays recorded facts, so it needs no Lean toolchain.
+      # This covers its Windows path handling for --out.
+      - name: Lean CLI tests
+        run: node --disable-warning=ExperimentalWarning --test test/lean-cli.test.ts
       # The skill's first run finds TLC and Java with mise. Every other job
       # sets TLA2TOOLS, so only these two steps reach mise, through the named
       # child environment run.ts gives it. The mise release is pinned with its
