@@ -4,6 +4,8 @@ This file is the release changelog, with one `## <version> - <title>` entry for 
 
 ## 0.10.2 - No-prose skill and stricter eval controls
 
+Ports upstream pstack [`398a438...e47f6af`](https://github.com/cursor/plugins/compare/398a4386fc824cb5e5aa538b156fccc93c73857a...e47f6af1606775691aa53350127c70f156b16fd4), from upstream PR [cursor/plugins#1422](https://github.com/cursor/plugins/pull/1422).
+
 - [`aa9d1df`](https://github.com/cursor/plugins/commit/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb) adds `/pstack-ghcp:no-prose`. It audits agent-facing docs, instructions, and skills, replaces enforceable claims with code, types, lints, or tests, and deletes prose that fails a blinded ablation.
 - [`aa9d1df`](https://github.com/cursor/plugins/commit/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb) extends the `poteto-mode` Eval playbook with change-scaled sizing, preregistration, control and negative-control arms, ablation, repeat trials, deterministic checks before the judge, swapped-order pairwise judging, and contamination audits.
 - [`aa9d1df`](https://github.com/cursor/plugins/commit/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb) adds `/pstack-ghcp:no-prose` and `/pstack-ghcp:reframe` prompts to `poteto-help`, and lists `no-prose` in the reference.
