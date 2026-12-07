@@ -53,7 +53,7 @@ Role agents are `pstack-ghcp:worker`, `pstack-ghcp:deep-worker`, `pstack-ghcp:ju
 
 ## Check
 
-Fix every hit in the files you changed that is not a quote of upstream:
+Search the files you changed for these terms. Fix every hit that is not a quote of upstream.
 
 ```shell
 git grep -n -E 'disable-model-invocation|~/\.cursor|\.cursor/|\bCursor\b|cursor\.com|\.mdc\b|agent-transcripts|subagent_type|generalPurpose|run_in_background|Task tool|AskQuestion|TodoWrite|pstack-models|setup-pstack|cloud_base_branch' -- <changed files>
