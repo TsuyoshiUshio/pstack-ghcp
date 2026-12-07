@@ -21,11 +21,13 @@ Stop, and say which check failed, if any of these fails:
 
 ## Review
 
-Do the same review as the self-review in `upstream-port`, with reviewers that did not write the PR. Run two in parallel on different model families. Also check the release notes. `.github/workflows/release.yml` runs `tools/release.mjs` on each push to `main`, which tags `v<VERSION>` and uses the `CHANGES.md` entry as the notes. Preview them with `node tools/release.mjs --dry-run`. They must link the upstream compare range and each upstream PR, and each bullet must name its upstream commit.
+Do the same review as the self-review in `upstream-port`, with reviewers that did not write the PR. Run two in parallel on different model families. Also check the release notes. `.github/workflows/release.yml` runs `tools/release.mjs` on each push to `main`, which tags `v<VERSION>` and uses the `CHANGES.md` entry as the notes. Preview them with `node tools/release.mjs --dry-run`. They must link the upstream compare range and each upstream PR, and each bullet must link its upstream commit.
 
 Fix each blocking finding and each real defect, commit without a signature, and push. A verdict covers one head. After a new commit, two fresh reviewers check the new head. Merge only after both return `PASS` or `PASS+NOTES` on the final head and their actual models are on different families from each other and from the author.
 
 ## Merge and release
+
+If the PR is a draft, clear the blocker that its `## Test run` names, rerun that check on the reviewed head, and only then mark it ready.
 
 Merge with a squash after every CI check passes, pinned to the reviewed head SHA. The `main` ruleset requires one approving review. If the normal merge is blocked for that reason, use an admin merge only when the user allowed it in this run. Otherwise leave the PR open and tell the user that it needs their approval or bypass merge. When it is merged, wait for the release run and confirm that the release body has the upstream links.
 

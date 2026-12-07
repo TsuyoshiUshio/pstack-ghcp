@@ -22,7 +22,7 @@ Stop, and say which check failed, if any of these fails:
 
 ## Port
 
-Work on `upstream/<name>-<first 7 of to>` from `origin/main`. Read each upstream commit in the range, oldest first, in full except fixtures and lockfiles. Give each commit one decision with a one-sentence reason. A commit can split per file.
+Work on `upstream/<name>-<first 7 of to>` from `origin/main`. Read every upstream commit in `from..to` that touches the source's `path` in `upstream.json`, oldest first, not just the issue's table, in full except fixtures and lockfiles. Give each commit one decision with a one-sentence reason. A commit can split per file.
 
 - **Adopt.** It fits Copilot after the rules in [references/translation.md](references/translation.md).
 - **Adapt.** It fits after a rewrite past those rules. Say what you rewrote.
@@ -36,7 +36,7 @@ Run the checks in `CONTRIBUTING.md`. On Windows, run `bun test tests/` on `origi
 
 ## Record
 
-Set `reviewed` to `to`. If any commit was adopted or adapted, bump the patch version in `VERSION`, `package.json`, and both plugin manifests, and add a `CHANGES.md` entry. `tools/release.mjs` publishes that entry as the release notes. So it links the upstream compare range and each upstream PR, and each bullet names its upstream commit. A fork-only fix gets its own bullet. Keep `NOTICE.md` and `docs/reference.md` in step with new skills.
+Set `reviewed` to `to`. If any commit was adopted or adapted, bump the patch version in `VERSION`, `package.json`, and both plugin manifests, and add a `CHANGES.md` entry. The entry becomes the release notes. It links the upstream compare range and each upstream PR, and each bullet links its upstream commit. A fork-only fix gets its own bullet. Keep `NOTICE.md` and `docs/reference.md` in step with new skills.
 
 ## Self-review
 
