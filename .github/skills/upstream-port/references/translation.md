@@ -50,3 +50,11 @@ Role agents are `pstack-ghcp:worker`, `pstack-ghcp:deep-worker`, `pstack-ghcp:ju
 
 - Upstream `README.md` changes go to `plugins/pstack-ghcp/README.md` only when the text is true for Copilot. The root `README.md` and `docs/` are written for this fork. Update them by hand when a ported feature needs a user-facing note.
 - A new reference file under a skill keeps the upstream text, with the rules above applied.
+
+## Check
+
+Fix every hit in the files you changed that is not a quote of upstream:
+
+```shell
+git grep -n -E 'disable-model-invocation|~/\.cursor|\.cursor/|\bCursor\b|cursor\.com|\.mdc\b|agent-transcripts|subagent_type|generalPurpose|run_in_background|Task tool|AskQuestion|TodoWrite|pstack-models|setup-pstack|cloud_base_branch' -- <changed files>
+```
