@@ -4,7 +4,7 @@ Start with the [README](../README.md) for installation and your first task.
 
 ## Slash commands
 
-The plugin has 43 public skills. In the Copilot CLI and the Copilot app, type a skill as `/pstack-ghcp:<name>`. The agent can also load a skill by its name with the `skill` tool. Copilot shows only some of the skills of a large plugin in its prompt, but each skill loads by name.
+The plugin has 44 public skills. In the Copilot CLI and the Copilot app, type a skill as `/pstack-ghcp:<name>`. The agent can also load a skill by its name with the `skill` tool. Copilot shows only some of the skills of a large plugin in its prompt, but each skill loads by name.
 
 Find the instructions of each skill in the [skills tree](../plugins/pstack-ghcp/skills/).
 
@@ -19,6 +19,7 @@ Find the instructions of each skill in the [skills tree](../plugins/pstack-ghcp/
 | `/automate-me` | draft your own personal -mode skill from recent transcripts |
 | `/reflect` | capture a long task's lessons as a skill edit |
 | `/correct` | find the mistakes agents keep repeating in a repo and make each one impossible, enforced at the highest level that works |
+| `/no-prose` | audit agent-facing docs, rules, and skills, replace enforceable claims with code, types, lints, or tests, and delete prose that fails blinded ablation |
 | `/tdd` | fix a bug by writing the failing test first, then the fix |
 | `/benchmark-checklist` | vet a measured speedup or regression (limiter, tuning, errors, repeat runs, end-to-end relevance) before you report or act on it |
 | `/typescript-best-practices` | ground type-system discipline in TypeScript syntax |
