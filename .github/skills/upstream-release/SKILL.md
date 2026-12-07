@@ -27,7 +27,7 @@ Fix each blocking finding and each real defect, commit without a signature, and 
 
 ## Merge and release
 
-If the PR is a draft, clear the blocker that its `## Test run` names, rerun that check on the reviewed head, and only then mark it ready.
+If the PR is a draft, clear every blocker that its `## Test run` names, and rerun each failed check on the reviewed head. Mark it ready only when all of them pass.
 
 Merge with a squash after every CI check passes, pinned to the reviewed head SHA. The `main` ruleset requires one approving review. If the normal merge is blocked for that reason, use an admin merge only when the user allowed it in this run. Otherwise leave the PR open and tell the user that it needs their approval or bypass merge. When it is merged, wait for the release run and confirm that the release body has the upstream links.
 
