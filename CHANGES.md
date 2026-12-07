@@ -8,6 +8,7 @@ Ports upstream pstack [`398a438...e47f6af`](https://github.com/cursor/plugins/co
 
 - [`aa9d1df`](https://github.com/cursor/plugins/commit/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb) adds `/pstack-ghcp:no-prose`. It audits agent-facing docs, instructions, and skills, replaces enforceable claims with code, types, lints, or tests, and deletes prose that fails a blinded ablation.
 - [`aa9d1df`](https://github.com/cursor/plugins/commit/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb) extends the `poteto-mode` Eval playbook with change-scaled sizing, preregistration, control and negative-control arms, ablation, repeat trials, deterministic checks before the judge, swapped-order pairwise judging, and contamination audits.
+- This fork only: the Eval playbook now applies `BLOCKED: panel diversity` to distinct model seats, not to control arms or repeat trials on one seat. It also records `BLOCKED: independent judge` when the judge shares your model family, which carries over the upstream rule that the judge comes from another vendor.
 - [`aa9d1df`](https://github.com/cursor/plugins/commit/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb) adds `/pstack-ghcp:no-prose` and `/pstack-ghcp:reframe` prompts to `poteto-help`, and lists `no-prose` in the reference.
 
 ## 0.10.1 - Lean 4 proof charts
