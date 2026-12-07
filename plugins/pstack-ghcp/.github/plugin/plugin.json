@@ -1,7 +1,7 @@
 {
   "name": "pstack-ghcp",
   "displayName": "pstack-ghcp",
-  "version": "0.10.1",
+  "version": "0.10.2",
   "description": "If you want to go fast, go deep first. pstack helps you write less, but higher quality code. rigorous agent workflows you can parallelize with confidence. pstack for GitHub Copilot CLI and app. Original pstack by Lauren Tan (poteto), pstack-claude port by Michael Denyer.",
   "author": {
     "name": "Tsuyoshi Ushio",

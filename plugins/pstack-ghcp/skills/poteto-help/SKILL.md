@@ -50,4 +50,4 @@ The [playbooks and principles](../poteto-mode/SKILL.md#playbooks) are not slash 
 
 Isolate parallel writers in separate worktrees. If a build is the only evidence, ask for the real command output, flow, stored value, or profile. For unattended work, read the [Autonomous run playbook](../poteto-mode/playbooks/autonomous-run.md) and give it a finish check. If a run drifts, use the [one-line corrections](references/prompting.md#steer-in-one-line).
 
-Use `automate-me` to capture a personal workflow or `reflect` to turn a finished run's lessons into skill edits. Ask poteto-mode to write a skill or run its Eval playbook. Fix a skill in its own PR, not in the feature PR where it failed.
+Use `automate-me` to capture a personal workflow or `reflect` to turn a finished run's lessons into skill edits. `correct` starts from recurring agent mistakes and encodes fixes. `no-prose` audits existing agent-facing docs, rules, and skills, and deletes prose that fails blinded ablation. Ask poteto-mode to write a skill or run its Eval playbook. Fix a skill in its own PR, not in the feature PR where it failed.

@@ -2,6 +2,12 @@
 
 This file is the release changelog, with one `## <version> - <title>` entry for each release, newest first. The history before the fork, up to 0.9.159, is in the [pstack-claude changelog](https://github.com/michael-denyer/pstack-claude/blob/b15f9d8cc5400f12a9cd1d7756894eccff7532f9/CHANGES.md).
 
+## 0.10.2 - No-prose skill and stricter eval controls
+
+- [`aa9d1df`](https://github.com/cursor/plugins/commit/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb) adds `/pstack-ghcp:no-prose`. It audits agent-facing docs, instructions, and skills, replaces enforceable claims with code, types, lints, or tests, and deletes prose that fails a blinded ablation.
+- [`aa9d1df`](https://github.com/cursor/plugins/commit/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb) extends the `poteto-mode` Eval playbook with change-scaled sizing, preregistration, control and negative-control arms, ablation, repeat trials, deterministic checks before the judge, swapped-order pairwise judging, and contamination audits.
+- [`aa9d1df`](https://github.com/cursor/plugins/commit/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb) adds `/pstack-ghcp:no-prose` and `/pstack-ghcp:reframe` prompts to `poteto-help`, and lists `no-prose` in the reference.
+
 ## 0.10.1 - Lean 4 proof charts
 
 - [`4d5593e`](https://github.com/cursor/plugins/commit/4d5593ed7f5d978ab643800443aad3d8c131d289) adds Lean 4 lemma and proof charts to `/pstack-ghcp:statechart`. The report flags proof gaps, failing steps, open goals, native computation, and custom axioms.
