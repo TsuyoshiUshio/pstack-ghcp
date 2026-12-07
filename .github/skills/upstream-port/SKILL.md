@@ -87,7 +87,7 @@ If a ported commit adds a toolchain, a test file, or a platform-specific path, c
 ## 7. Record
 
 - Set `reviewed` for `<name>` in `upstream.json` to `to`.
-- If any commit was adopted or adapted, bump the patch number in `VERSION`, `package.json`, `plugins/pstack-ghcp/.github/plugin/plugin.json`, and `.github/plugin/marketplace.json`. Add a `CHANGES.md` entry with one bullet per user-visible change. Each bullet names the upstream commit. A change that only this fork needed, such as a Windows fix to ported code, gets its own bullet that says so.
+- If any commit was adopted or adapted, bump the patch number in `VERSION`, `package.json`, `plugins/pstack-ghcp/.github/plugin/plugin.json`, and `.github/plugin/marketplace.json`. Add a `CHANGES.md` entry with one bullet per user-visible change. The entry opens with a link to the upstream compare range `https://github.com/<repo>/compare/<from>...<to>` and to each upstream PR that the range merged. Each bullet names and links the upstream commit. The entry becomes the release notes, so these links reach the release. A change that only this fork needed, such as a Windows fix to ported code, gets its own bullet that says so.
 - If every commit was skipped, change only `upstream.json`.
 
 Load `deslop` and run it on the diff. Commit without a signature. A squash merge on GitHub signs the commit on `main`.
