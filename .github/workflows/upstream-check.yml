@@ -5,7 +5,7 @@ name: Upstream check
 # upstream-port skill in .github/skills/ turns that issue into a port PR.
 on:
   schedule:
-    - cron: "23 7 * * 1"
+    - cron: "23 7 */3 * *"
   workflow_dispatch:
 
 permissions: {}
