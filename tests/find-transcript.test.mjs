@@ -5,7 +5,7 @@ import { mkdirSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { candidates, findTranscript, openingPrompt } from "../plugins/pstack-ghcp/skills/reflect/scripts/find-transcript.mjs";
+import { candidates, findTranscript, normalizePath, openingPrompt } from "../plugins/pstack-ghcp/skills/reflect/scripts/find-transcript.mjs";
 import { removeDuring } from "./remove-during.mjs";
 
 const scriptUrl = new URL("../plugins/pstack-ghcp/skills/reflect/scripts/find-transcript.mjs", import.meta.url);
@@ -158,5 +158,25 @@ describe("find-transcript", () => {
     );
     expect(run.stderr).toBe("");
     expect(run.stdout.trim()).toBe("function");
+  });
+  test("normalizePath strips Windows extended-path prefixes and folds case only on win32", () => {
+    expect(normalizePath("\\\\?\\C:\\Work\\Repo", "win32")).toBe("c:\\work\\repo");
+    expect(normalizePath("C:\\work\\repo", "win32")).toBe("c:\\work\\repo");
+    expect(normalizePath("\\\\?\\UNC\\Server\\Share\\Repo", "win32")).toBe("\\\\server\\share\\repo");
+    expect(normalizePath("\\\\?\\unc\\server\\share\\repo", "win32")).toBe("\\\\server\\share\\repo");
+    expect(normalizePath("/Tmp/Repo", "linux")).toBe("/Tmp/Repo");
+  });
+
+  test.skipIf(noNode || process.platform !== "win32")("matches Windows extended-length \\\\?\\ cwd in session.start against normal workspace path", async () => {
+    const root = fixtureDir();
+    const sessions = join(root, "session-state");
+    const workspace = join(root, "work");
+    mkdirSync(workspace);
+    const extendedCwd = workspace.startsWith("\\\\?\\") ? workspace : `\\\\?\\${workspace}`;
+    const matched = transcript(sessions, "win-extended", [start(extendedCwd), user("inspect build logs")], 100);
+    expect(await findTranscript(sessions, "inspect build logs", workspace)).toBe(matched);
+    const hit = spawnSync("node", [script, sessions, "inspect build logs", workspace], { encoding: "utf8" });
+    expect(hit.status).toBe(0);
+    expect(hit.stdout.trim()).toBe(matched);
   });
 });
