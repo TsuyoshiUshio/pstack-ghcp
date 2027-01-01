@@ -5,12 +5,30 @@ import { mkdirSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { candidates, findTranscript, normalizePath, openingPrompt } from "../plugins/pstack-ghcp/skills/reflect/scripts/find-transcript.mjs";
+import { candidates, findTranscript, openingPrompt } from "../plugins/pstack-ghcp/skills/reflect/scripts/find-transcript.mjs";
 import { removeDuring } from "./remove-during.mjs";
 
 const scriptUrl = new URL("../plugins/pstack-ghcp/skills/reflect/scripts/find-transcript.mjs", import.meta.url);
 const script = fileURLToPath(scriptUrl);
 const noNode = spawnSync("node", ["--version"]).status !== 0;
+
+function canUseCaseSensitiveDir() {
+  if (process.platform !== "win32") return false;
+  const probe = resolve(`.reflect-cs-probe-${randomUUID()}`);
+  mkdirSync(probe);
+  try {
+    spawnSync("fsutil", ["file", "setCaseSensitiveInfo", probe, "enable"], { encoding: "utf8" });
+    mkdirSync(join(probe, "Repo"));
+    mkdirSync(join(probe, "repo"));
+    return true;
+  } catch {
+    return false;
+  } finally {
+    rmSync(probe, { recursive: true, force: true });
+  }
+}
+
+const noWinCaseSensitive = !canUseCaseSensitiveDir();
 const start = (cwd = process.cwd()) => JSON.stringify({ type: "session.start", data: { context: { cwd } } });
 const event = (type, content) => JSON.stringify({ type, data: { content } });
 const user = (content) => event("user.message", content);
@@ -159,24 +177,48 @@ describe("find-transcript", () => {
     expect(run.stderr).toBe("");
     expect(run.stdout.trim()).toBe("function");
   });
-  test("normalizePath strips Windows extended-path prefixes and folds case only on win32", () => {
-    expect(normalizePath("\\\\?\\C:\\Work\\Repo", "win32")).toBe("c:\\work\\repo");
-    expect(normalizePath("C:\\work\\repo", "win32")).toBe("c:\\work\\repo");
-    expect(normalizePath("\\\\?\\UNC\\Server\\Share\\Repo", "win32")).toBe("\\\\server\\share\\repo");
-    expect(normalizePath("\\\\?\\unc\\server\\share\\repo", "win32")).toBe("\\\\server\\share\\repo");
-    expect(normalizePath("/Tmp/Repo", "linux")).toBe("/Tmp/Repo");
-  });
 
-  test.skipIf(noNode || process.platform !== "win32")("matches Windows extended-length \\\\?\\ cwd in session.start against normal workspace path", async () => {
+  test.skipIf(noNode || process.platform !== "win32")("matches Windows extended-length \\\\?\\ paths and drive-letter casing", async () => {
     const root = fixtureDir();
     const sessions = join(root, "session-state");
     const workspace = join(root, "work");
     mkdirSync(workspace);
     const extendedCwd = workspace.startsWith("\\\\?\\") ? workspace : `\\\\?\\${workspace}`;
+    const extendedScript = script.startsWith("\\\\?\\") ? script : `\\\\?\\${script}`;
+    const flippedDrive = workspace[0] === workspace[0].toUpperCase()
+      ? workspace[0].toLowerCase() + workspace.slice(1)
+      : workspace[0].toUpperCase() + workspace.slice(1);
     const matched = transcript(sessions, "win-extended", [start(extendedCwd), user("inspect build logs")], 100);
     expect(await findTranscript(sessions, "inspect build logs", workspace)).toBe(matched);
-    const hit = spawnSync("node", [script, sessions, "inspect build logs", workspace], { encoding: "utf8" });
+    expect(await findTranscript(sessions, "inspect build logs", flippedDrive)).toBe(matched);
+    const hit = spawnSync("node", [extendedScript, sessions, "inspect build logs", flippedDrive], { encoding: "utf8" });
     expect(hit.status).toBe(0);
     expect(hit.stdout.trim()).toBe(matched);
+  });
+
+  test.skipIf(noNode || noWinCaseSensitive)("distinguishes case-only workspace names in a case-sensitive Windows directory", async () => {
+    const root = fixtureDir();
+    const sessions = join(root, "session-state");
+    const parent = join(root, "case-sensitive");
+    mkdirSync(parent);
+    spawnSync("fsutil", ["file", "setCaseSensitiveInfo", parent, "enable"], { encoding: "utf8" });
+    const upper = join(parent, "Repo");
+    const lower = join(parent, "repo");
+    mkdirSync(upper);
+    mkdirSync(lower);
+    const upperTranscript = transcript(sessions, "upper", [start(upper), user("shared prompt")], 100);
+    expect(await findTranscript(sessions, "shared prompt", upper)).toBe(upperTranscript);
+    expect(await findTranscript(sessions, "shared prompt", lower)).toBeNull();
+    const miss = spawnSync("node", [script, sessions, "shared prompt", lower], { encoding: "utf8" });
+    expect(miss.status).toBe(1);
+    const lowerTranscript = transcript(sessions, "lower", [start(lower), user("shared prompt")], 200);
+    expect(await findTranscript(sessions, "shared prompt", upper)).toBe(upperTranscript);
+    expect(await findTranscript(sessions, "shared prompt", lower)).toBe(lowerTranscript);
+    const hitUpper = spawnSync("node", [script, sessions, "shared prompt", upper], { encoding: "utf8" });
+    expect(hitUpper.status).toBe(0);
+    expect(hitUpper.stdout.trim()).toBe(upperTranscript);
+    const hitLower = spawnSync("node", [script, sessions, "shared prompt", lower], { encoding: "utf8" });
+    expect(hitLower.status).toBe(0);
+    expect(hitLower.stdout.trim()).toBe(lowerTranscript);
   });
 });

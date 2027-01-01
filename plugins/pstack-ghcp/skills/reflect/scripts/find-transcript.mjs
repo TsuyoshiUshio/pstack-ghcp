@@ -64,22 +64,11 @@ function text(content) {
   return null;
 }
 
-export function normalizePath(path, platform = process.platform) {
-  if (platform !== "win32") return path;
-  let normalized = path;
-  if (/^\\\\\?\\unc\\/i.test(normalized)) {
-    normalized = `\\\\${normalized.slice(8)}`;
-  } else if (normalized.startsWith("\\\\?\\")) {
-    normalized = normalized.slice(4);
-  }
-  return normalized.toLowerCase();
-}
-
 function matchesWorkspace(head, workspace) {
   const cwd = head?.data?.context?.cwd;
   if (head?.type !== "session.start" || typeof cwd !== "string" || !isAbsolute(cwd)) return false;
   try {
-    return normalizePath(realpathSync(cwd)) === normalizePath(realpathSync(workspace));
+    return realpathSync.native(cwd) === realpathSync.native(workspace);
   } catch {
     // A removed or inaccessible workspace cannot identify this session.
     return false;
@@ -144,7 +133,7 @@ async function main(argv) {
 function invokedDirectly() {
   if (!process.argv[1]) return false;
   try {
-    return normalizePath(realpathSync(fileURLToPath(import.meta.url))) === normalizePath(realpathSync(process.argv[1]));
+    return realpathSync.native(fileURLToPath(import.meta.url)) === realpathSync.native(process.argv[1]);
   } catch {
     return false;
   }
