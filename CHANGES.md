@@ -2,6 +2,14 @@
 
 This file is the release changelog, with one `## <version> - <title>` entry for each release, newest first. The history before the fork, up to 0.9.159, is in the [pstack-claude changelog](https://github.com/michael-denyer/pstack-claude/blob/b15f9d8cc5400f12a9cd1d7756894eccff7532f9/CHANGES.md).
 
+## 0.10.3 - Windows transcript lookup and review safeguards
+
+- [#24](https://github.com/TsuyoshiUshio/pstack-ghcp/pull/24) fixes `reflect` transcript lookup on Windows when session paths use extended-length prefixes, and adds Windows regression coverage.
+- [#25](https://github.com/TsuyoshiUshio/pstack-ghcp/pull/25) makes `thermos` verify contract parity and failure-path reachability before forwarding speculative findings, and audit and re-review fix commits or disclose when they were not re-reviewed.
+- [#26](https://github.com/TsuyoshiUshio/pstack-ghcp/pull/26) requires `poteto-mode` investigations to inspect the owning code and history before calling concurrency, locking, lifecycle, or ownership changes low-risk.
+- [#22](https://github.com/TsuyoshiUshio/pstack-ghcp/pull/22) simplifies the repository's upstream-port workflow, adds an independent port self-review and an upstream-release skill, and requires upstream links in release notes.
+- [#23](https://github.com/TsuyoshiUshio/pstack-ghcp/pull/23) changes the upstream-check schedule from weekly to every three calendar days.
+
 ## 0.10.2 - No-prose skill and stricter eval controls
 
 Ports upstream pstack [`398a438...e47f6af`](https://github.com/cursor/plugins/compare/398a4386fc824cb5e5aa538b156fccc93c73857a...e47f6af1606775691aa53350127c70f156b16fd4), from upstream PR [cursor/plugins#1422](https://github.com/cursor/plugins/pull/1422).
