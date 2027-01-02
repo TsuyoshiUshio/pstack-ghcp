@@ -68,7 +68,7 @@ function matchesWorkspace(head, workspace) {
   const cwd = head?.data?.context?.cwd;
   if (head?.type !== "session.start" || typeof cwd !== "string" || !isAbsolute(cwd)) return false;
   try {
-    return realpathSync(cwd) === realpathSync(workspace);
+    return realpathSync.native(cwd) === realpathSync.native(workspace);
   } catch {
     // A removed or inaccessible workspace cannot identify this session.
     return false;
@@ -133,7 +133,7 @@ async function main(argv) {
 function invokedDirectly() {
   if (!process.argv[1]) return false;
   try {
-    return fileURLToPath(import.meta.url) === realpathSync(process.argv[1]);
+    return realpathSync.native(fileURLToPath(import.meta.url)) === realpathSync.native(process.argv[1]);
   } catch {
     return false;
   }
